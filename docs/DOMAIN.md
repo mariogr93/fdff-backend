@@ -2,7 +2,8 @@
 
 | Term | Meaning |
 | --- | --- |
-| Account | Login identity (email, password hash) with a role: ADMIN, JUDGE, ATHLETE |
+| Account | Login identity (email, password hash) with a role: ADMIN, JUDGE, COACH, ATHLETE |
+| CoachProfile | A COACH account's public display name (platform or gym), shown in the athletes' coach selector. Trimmed, 2 to 80 characters, unique ignoring case |
 | Athlete / CompetitorProfile | A physical competitor: cédula, names, gender, birthdate, height, photo |
 | Cédula | Dominican national ID: 11 digits, stored without hyphens, unique per athlete |
 | Category / CategoryDefinition | Competitive branch with rules on gender, age, height and weight |

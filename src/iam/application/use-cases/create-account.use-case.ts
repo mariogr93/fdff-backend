@@ -4,6 +4,7 @@ import { Account } from '../../domain/account.model';
 import { AccountStatus } from '../../domain/enums/account-status.enum';
 import { UserRoles } from '../../domain/enums/user-roles.enums';
 import { AccountAlreadyExistsException } from '../../domain/exceptions/account-already-exists.exception';
+import { CoachRequiresSignupException } from '../../domain/exceptions/coach-requires-signup.exception';
 import { normalizeEmail } from '../../domain/normalize-email';
 import {
   I_ACCOUNT_REPOSITORY,
@@ -35,6 +36,12 @@ export class CreateAccountUseCase {
   ) {}
 
   async execute(command: CreateAccountCommand): Promise<Account> {
+    // A COACH without a coach profile would be missing from the athletes'
+    // selector, so coaches come only from RegisterCoachUseCase.
+    if (command.role === UserRoles.COACH) {
+      throw new CoachRequiresSignupException();
+    }
+
     const email = normalizeEmail(command.email);
     const existing = await this.accountRepo.findByEmail(email);
     if (existing) {

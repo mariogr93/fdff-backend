@@ -9,6 +9,11 @@ export class AccountResponseDto {
   status: AccountStatus;
 }
 
+/** A COACH account and the display name athletes see in the coach selector. */
+export class CoachAccountResponseDto extends AccountResponseDto {
+  displayName: string;
+}
+
 export class AccountsPageResponseDto {
   data: AccountResponseDto[];
   /** Total matching the filters, ignoring page and limit. */

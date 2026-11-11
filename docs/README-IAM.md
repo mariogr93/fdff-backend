@@ -30,6 +30,7 @@ All routes are under the global `/api` prefix.
 | Method | Path | Guards | Throttle | Success |
 | --- | --- | --- | --- | --- |
 | `POST` | `/auth/register` | none (public) | 10 / hour | `201` |
+| `POST` | `/auth/register-coach` | none (public) | 10 / hour | `201` |
 | `POST` | `/auth/login` | none | 5 / min | `200` |
 | `POST` | `/auth/logout` | none (cookie only) | 5 / min | `200` |
 | `POST` | `/auth/refresh` | none (cookie only) | 10 / min | `200` |
@@ -51,7 +52,7 @@ Guards are applied **at class level** (`JwtAuthGuard`, `RolesGuard`, `@Roles(ADM
 | Method | Path | Success | Notes |
 | --- | --- | --- | --- |
 | `GET` | `/accounts` | `200` | Paginated `{ data, total, page, limit }`; filters `email` (fragment), `role`, `status`, `page`, `limit`, `sortOrder` |
-| `POST` | `/accounts` | `201` | Explicit role, created `ACTIVE` |
+| `POST` | `/accounts` | `201` | Explicit role except `COACH`, created `ACTIVE` |
 | `POST` | `/accounts/activate/:accountId` | `204` | `PENDING` or `INACTIVE` → `ACTIVE` |
 | `POST` | `/accounts/deactivate/:accountId` | `204` | Ends the session and revokes its access tokens at once. `409` for your own account, the last active admin, or an already inactive one |
 
@@ -61,11 +62,13 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 
 ### Two ways to create an account — on purpose
 
-| | `POST /auth/register` | `POST /accounts` |
-| --- | --- | --- |
-| Who | anyone, unauthenticated | `ADMIN` only |
-| Role | **no role parameter exists** — always `ATHLETE` | explicit, any role |
-| Status | `PENDING` (admin must activate) | `ACTIVE` immediately |
+| | `POST /auth/register` | `POST /auth/register-coach` | `POST /accounts` |
+| --- | --- | --- | --- |
+| Who | anyone, unauthenticated | anyone, unauthenticated | `ADMIN` only |
+| Role | **no role parameter exists** — always `ATHLETE` | **no role parameter exists** — always `COACH` | explicit; `COACH` refused (`400`) |
+| Status | `PENDING` (admin must activate) | `PENDING` (admin must activate) | `ACTIVE` immediately |
+
+**Coach signup.** Body `{ email, password, displayName }`; answers the account projection plus `displayName`. `RegisterCoachUseCase` inserts the account and its `coach_profiles` row in one transaction (`ICoachRegistrationRepository`), so a coach never exists without its display name. The name is trimmed and must be 2 to 80 characters (`InvalidCoachDisplayNameException`, `400`) and unique ignoring case, enforced by the unique index on `lower(display_name)` (`CoachDisplayNameTakenException`, `400`). `CreateAccountUseCase` refuses `COACH` (`CoachRequiresSignupException`, `400`) because it collects no display name.
 
 `RegisterAccountUseCase` has no `role` field in its command type, so public signup **cannot** produce a privileged account regardless of what a controller, DTO or guard above it gets wrong. That is a structural guarantee, not a check. The DTO additionally restricts `role` to `ATHLETE` — the field only still exists because the SPA sends `role: "ATHLETE"` and the `ValidationPipe` runs with `forbidNonWhitelisted`, so removing it would reject every signup.
 
@@ -91,7 +94,7 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 | `id` | UUID, generated in application code (`randomUUID`) |
 | `email` | unique login identifier, case-insensitive: stored trimmed and lowercase by `normalizeEmail()` (`domain/normalize-email.ts`), which login, register, create and the seed all call. DTOs only validate the format |
 | `passwordHash` | bcrypt, `SALT_ROUNDS` (default 12) |
-| `role` | `ADMIN` \| `JUDGE` \| `ATHLETE` |
+| `role` | `ADMIN` \| `JUDGE` \| `COACH` \| `ATHLETE` |
 | `status` | `PENDING` \| `ACTIVE` \| `INACTIVE` |
 | `failedLoginAttempts` | lockout counter |
 | `lockedUntil` | nullable |

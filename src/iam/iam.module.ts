@@ -22,8 +22,12 @@ import { GetAccountsUseCase } from './application/use-cases/get-accounts.use-cas
 import { LoginAccountUseCase } from './application/use-cases/login-account.use-case';
 import { RefreshAccountUseCase } from './application/use-cases/refresh-account.use-case';
 import { RegisterAccountUseCase } from './application/use-cases/register-account.use-case';
+import { RegisterCoachUseCase } from './application/use-cases/register-coach.use-case';
+import { I_COACH_REGISTRATION_REPOSITORY } from './application/ports/coach-registration.repository';
 import { AccountOrmEntity } from './infrastructure/persistence/account.orm-entity';
+import { CoachProfileOrmEntity } from './infrastructure/persistence/coach-profile.orm-entity';
 import { TypeOrmAccountRepository } from './infrastructure/persistence/typeorm-account.repository';
+import { TypeOrmCoachRegistrationRepository } from './infrastructure/persistence/typeorm-coach-registration.repository';
 import { BcryptPasswordHasher } from './infrastructure/security/bcrypt-password-hasher';
 import { loadJwtKeyPair } from './infrastructure/security/jwt-key.util';
 import { JwtTokenService } from './infrastructure/security/jwt-token.service';
@@ -42,7 +46,7 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
 @Module({
   imports: [
     PassportModule.register({ defaultStrategy: 'jwt' }),
-    TypeOrmModule.forFeature([AccountOrmEntity]),
+    TypeOrmModule.forFeature([AccountOrmEntity, CoachProfileOrmEntity]),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -82,6 +86,7 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     JwtAuthGuard,
     SameOriginGuard,
     RegisterAccountUseCase,
+    RegisterCoachUseCase,
     LoginAccountUseCase,
     LogoutAccountUseCase,
     RefreshAccountUseCase,
@@ -111,6 +116,10 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     {
       provide: I_ACCOUNT_REPOSITORY,
       useClass: TypeOrmAccountRepository,
+    },
+    {
+      provide: I_COACH_REGISTRATION_REPOSITORY,
+      useClass: TypeOrmCoachRegistrationRepository,
     },
     {
       provide: I_PASSWORD_HASHER,

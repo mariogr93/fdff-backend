@@ -19,6 +19,7 @@ import { LoginAccountUseCase } from '../application/use-cases/login-account.use-
 import { LogoutAccountUseCase } from '../application/use-cases/logout-account.use-case';
 import { RefreshAccountUseCase } from '../application/use-cases/refresh-account.use-case';
 import { RegisterAccountUseCase } from '../application/use-cases/register-account.use-case';
+import { RegisterCoachUseCase } from '../application/use-cases/register-coach.use-case';
 import { AccountController } from './account.controller';
 import { AuthController } from './auth.controller';
 import { SameOriginGuard } from './guards/same-origin.guard';
@@ -44,6 +45,7 @@ describe('OpenAPI document', () => {
           ChangePasswordUseCase,
           RequestTemporaryPasswordUseCase,
           RegisterAccountUseCase,
+          RegisterCoachUseCase,
           LoginAccountUseCase,
           LogoutAccountUseCase,
           RefreshAccountUseCase,
@@ -68,7 +70,7 @@ describe('OpenAPI document', () => {
       method
     ];
 
-  it('documents all ten routes under the /api prefix', () => {
+  it('documents all eleven routes under the /api prefix', () => {
     expect(
       Object.entries(doc.paths).flatMap(([path, item]) =>
         Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
@@ -76,6 +78,7 @@ describe('OpenAPI document', () => {
     ).toEqual(
       expect.arrayContaining([
         'POST /api/auth/register',
+        'POST /api/auth/register-coach',
         'POST /api/auth/login',
         'POST /api/auth/logout',
         'POST /api/auth/refresh',
@@ -112,6 +115,9 @@ describe('OpenAPI document', () => {
     ]);
     expect(operation('post', '/api/auth/login')?.security).toBeUndefined();
     expect(operation('post', '/api/auth/register')?.security).toBeUndefined();
+    expect(
+      operation('post', '/api/auth/register-coach')?.security,
+    ).toBeUndefined();
     expect(
       operation('post', '/api/auth/forgot-password')?.security,
     ).toBeUndefined();

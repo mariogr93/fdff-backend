@@ -1,6 +1,7 @@
 import { AccountStatus } from '../../domain/enums/account-status.enum';
 import { UserRoles } from '../../domain/enums/user-roles.enums';
 import { AccountAlreadyExistsException } from '../../domain/exceptions/account-already-exists.exception';
+import { CoachRequiresSignupException } from '../../domain/exceptions/coach-requires-signup.exception';
 import { makeAccount } from '../../testing/account.fixture';
 import { FakeAccountRepository } from '../../testing/fake-account.repository';
 import type { IPasswordHasherPort } from '../ports/password-hasher.port';
@@ -27,6 +28,18 @@ describe('CreateAccountUseCase (admin-provisioned)', () => {
       expect(account.isActive()).toBe(true);
     },
   );
+
+  it('refuses a COACH, which needs the display name only coach signup collects', async () => {
+    const repo = new FakeAccountRepository();
+
+    await expect(
+      new CreateAccountUseCase(repo, hasher()).execute({
+        ...signup,
+        role: UserRoles.COACH,
+      }),
+    ).rejects.toThrow(CoachRequiresSignupException);
+    expect(await repo.findByEmail(signup.email)).toBeNull();
+  });
 
   it('stores the email trimmed and lowercase', async () => {
     const account = await new CreateAccountUseCase(

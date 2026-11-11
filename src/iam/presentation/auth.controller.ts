@@ -42,7 +42,10 @@ import {
   Roles,
   RolesGuard,
 } from './guards/roles.guard';
-import { AccountResponseDto } from './dtos/account-response.dto';
+import {
+  AccountResponseDto,
+  CoachAccountResponseDto,
+} from './dtos/account-response.dto';
 import { AuthSessionResponseDto } from './dtos/auth-session-response.dto';
 import {
   type AuthPolicy,
@@ -52,6 +55,7 @@ import type { Request, Response } from 'express';
 import { LoginAccountUseCase } from '../application/use-cases/login-account.use-case';
 import { RefreshAccountUseCase } from '../application/use-cases/refresh-account.use-case';
 import { RegisterAccountUseCase } from '../application/use-cases/register-account.use-case';
+import { RegisterCoachUseCase } from '../application/use-cases/register-coach.use-case';
 import {
   buildRefreshTokenCookieOptions,
   buildClearRefreshTokenCookieOptions,
@@ -59,6 +63,7 @@ import {
 } from '../infrastructure/security/auth-cookie.util';
 import { LoginDto } from './dtos/login.dto';
 import { RegisterAccountDto } from './dtos/register-account.dto';
+import { RegisterCoachDto } from './dtos/register-coach.dto';
 import { LogoutAccountUseCase } from '../application/use-cases/logout-account.use-case';
 import { SameOriginGuard } from './guards/same-origin.guard';
 
@@ -81,6 +86,7 @@ const readRefreshCookie = (req: Request): string | undefined => {
 export class AuthController {
   constructor(
     private readonly registerAccount: RegisterAccountUseCase,
+    private readonly registerCoachUseCase: RegisterCoachUseCase,
     private readonly loginAccount: LoginAccountUseCase,
     private readonly logoutAccount: LogoutAccountUseCase,
     private readonly refreshAccount: RefreshAccountUseCase,
@@ -112,6 +118,36 @@ export class AuthController {
       email: account.email,
       role: account.role,
       status: account.status,
+    };
+  }
+
+  // Public and unauthenticated, like register: the use case cannot create
+  // anything but a PENDING COACH.
+  @Post('register-coach')
+  @Throttle({ default: { limit: 10, ttl: 3600000 } })
+  @ApiOperation({
+    summary:
+      'Coach self-signup. Creates a PENDING coach with its display name; an admin must activate it.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'Invalid input, the email is already registered, or another coach uses the display name.',
+  })
+  async registerCoach(
+    @Body() dto: RegisterCoachDto,
+  ): Promise<CoachAccountResponseDto> {
+    const { account, profile } = await this.registerCoachUseCase.execute({
+      email: dto.email,
+      plainPassword: dto.password,
+      displayName: dto.displayName,
+    });
+
+    return {
+      id: account.id,
+      email: account.email,
+      role: account.role,
+      status: account.status,
+      displayName: profile.displayName,
     };
   }
 

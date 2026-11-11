@@ -15,6 +15,7 @@ import { LoginAccountUseCase } from '../application/use-cases/login-account.use-
 import { LogoutAccountUseCase } from '../application/use-cases/logout-account.use-case';
 import { RefreshAccountUseCase } from '../application/use-cases/refresh-account.use-case';
 import { RegisterAccountUseCase } from '../application/use-cases/register-account.use-case';
+import { RegisterCoachUseCase } from '../application/use-cases/register-coach.use-case';
 import { DEFAULT_LOCKOUT_POLICY } from '../domain/account.model';
 import { UserRoles } from '../domain/enums/user-roles.enums';
 import { CurrentPasswordIncorrectException } from '../domain/exceptions/current-password-incorrect.exception';
@@ -26,6 +27,11 @@ import { SameOriginGuard } from './guards/same-origin.guard';
 const APP = 'https://app.fdff.test';
 const ADMIN_APP = 'https://admin.fdff.test';
 const CREDENTIALS = { email: 'athlete@fdff.test', password: 'Correct#Pass1' };
+const COACH = {
+  email: 'coach@fdff.test',
+  password: 'Correct#Pass1',
+  displayName: 'Iron Gym',
+};
 const PASSWORDS = {
   currentPassword: 'Current#Pass1',
   newPassword: 'Brand#New2',
@@ -57,6 +63,7 @@ describe('AuthController request filtering', () => {
   let logout: { execute: jest.Mock };
   let refresh: { execute: jest.Mock };
   let register: { execute: jest.Mock };
+  let registerCoach: { execute: jest.Mock };
   let changePassword: { execute: jest.Mock };
   let forgot: { execute: jest.Mock };
   let signedInAs: { id: string; role: UserRoles } | null;
@@ -78,6 +85,19 @@ describe('AuthController request filtering', () => {
       }),
     };
 
+    registerCoach = {
+      execute: jest.fn().mockResolvedValue({
+        account: {
+          id: 'id',
+          email: COACH.email,
+          role: 'COACH',
+          status: 'PENDING',
+          passwordHash: 'must-not-leak',
+        },
+        profile: { accountId: 'id', displayName: COACH.displayName },
+      }),
+    };
+
     const moduleRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ ignoreEnvFile: true, isGlobal: true })],
       controllers: [AuthController],
@@ -90,6 +110,7 @@ describe('AuthController request filtering', () => {
         { provide: LogoutAccountUseCase, useValue: logout },
         { provide: RefreshAccountUseCase, useValue: refresh },
         { provide: RegisterAccountUseCase, useValue: register },
+        { provide: RegisterCoachUseCase, useValue: registerCoach },
         {
           provide: I_AUTH_POLICY,
           useValue: {
@@ -168,6 +189,7 @@ describe('AuthController request filtering', () => {
     it.each([
       ['login', '/api/auth/login', CREDENTIALS],
       ['register', '/api/auth/register', CREDENTIALS],
+      ['register-coach', '/api/auth/register-coach', COACH],
       ['logout', '/api/auth/logout', undefined],
       ['refresh', '/api/auth/refresh', undefined],
       ['change-password', '/api/auth/change-password', PASSWORDS],
@@ -195,6 +217,7 @@ describe('AuthController request filtering', () => {
           logout,
           refresh,
           register,
+          registerCoach,
           changePassword,
           forgot,
         ]) {
@@ -289,6 +312,37 @@ describe('AuthController request filtering', () => {
         expect(res.status).toBe(200);
       },
     );
+  });
+
+  describe('coach signup', () => {
+    it('passes email, password and display name, and returns the projection', async () => {
+      const res = await http().post('/api/auth/register-coach').send(COACH);
+
+      expect(res.status).toBe(201);
+      expect(registerCoach.execute).toHaveBeenCalledWith({
+        email: COACH.email,
+        plainPassword: COACH.password,
+        displayName: COACH.displayName,
+      });
+      expect(res.body).toEqual({
+        id: 'id',
+        email: COACH.email,
+        role: 'COACH',
+        status: 'PENDING',
+        displayName: COACH.displayName,
+      });
+    });
+
+    it.each([
+      ['a role field', { ...COACH, role: 'ADMIN' }],
+      ['no display name', { email: COACH.email, password: COACH.password }],
+      ['a weak password', { ...COACH, password: 'weakpass' }],
+    ])('refuses a body with %s', async (_label, body) => {
+      const res = await http().post('/api/auth/register-coach').send(body);
+
+      expect(res.status).toBe(400);
+      expect(registerCoach.execute).not.toHaveBeenCalled();
+    });
   });
 
   describe('forgot password', () => {
