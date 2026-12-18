@@ -1,0 +1,44 @@
+import {
+  IProfileRepository,
+  ProfileAuditEntry,
+} from '../application/ports/profile.repository';
+import { CedulaAlreadyRegisteredException } from '../domain/exceptions/cedula-already-registered.exception';
+import { ProfileAccountNotFoundException } from '../domain/exceptions/profile-account-not-found.exception';
+import { Profile } from '../domain/profile.model';
+
+/**
+ * In-memory IProfileRepository with the database's rules: a unique cédula,
+ * and a profile only for an account that exists (when `accountIds` is given).
+ */
+export class FakeProfileRepository implements IProfileRepository {
+  readonly profiles = new Map<string, Profile>();
+  readonly audits: ProfileAuditEntry[] = [];
+
+  constructor(
+    seed: Profile[] = [],
+    private readonly accountIds?: ReadonlySet<string>,
+  ) {
+    for (const profile of seed) this.profiles.set(profile.accountId, profile);
+  }
+
+  findByAccountId(accountId: string): Promise<Profile | null> {
+    return Promise.resolve(this.profiles.get(accountId) ?? null);
+  }
+
+  save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void> {
+    if (this.accountIds && !this.accountIds.has(profile.accountId)) {
+      return Promise.reject(new ProfileAccountNotFoundException());
+    }
+    const cedulaTaken = [...this.profiles.values()].some(
+      (other) =>
+        other.accountId !== profile.accountId &&
+        other.cedula.equals(profile.cedula),
+    );
+    if (cedulaTaken) {
+      return Promise.reject(new CedulaAlreadyRegisteredException());
+    }
+    this.profiles.set(profile.accountId, profile);
+    if (audit) this.audits.push(audit);
+    return Promise.resolve();
+  }
+}

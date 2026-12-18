@@ -3,7 +3,7 @@
 > **Bounded context:** Identity & Access Management.
 > **Ubiquitous term:** `Account` (not "User") — a system identity with credentials and an RBAC role.
 > **Scope:** this is the single reference for the IAM slice. It replaces the former `nestjs-auth-docs.md` and `ai-auth-context.md`, which described the same module twice more and drifted.
-> **Last verified against the code:** 2026-10-15 (NestJS 12, Node 24). Frontend developers: start with section 14, the client contract.
+> **Last verified against the code:** 2026-12-16 (NestJS 12, Node 24). Frontend developers: start with section 14, the client contract.
 
 ---
 
@@ -147,7 +147,8 @@ Repository methods: `findById`, `findByEmail`, `findByRefreshTokenHash`, `findBy
 | Use case | Enforces |
 | --- | --- |
 | `RegisterAccountUseCase` | duplicate email → `409`-free `400`; always `ATHLETE` + `PENDING` |
-| `CreateAccountUseCase` | admin-provisioned; explicit role, `ACTIVE` |
+| `RegisterCoachUseCase` | always `COACH` + `PENDING`; account and `coach_profiles` row in one transaction; display name rules |
+| `CreateAccountUseCase` | admin-provisioned; explicit role, `ACTIVE`; refuses `COACH` |
 | `LoginAccountUseCase` | lockout, timing-safe compare, active-only, rotation |
 | `RefreshAccountUseCase` | hash lookup, active-only, server-side expiry, single-use rotation (guarded write), opaque failure |
 | `LogoutAccountUseCase` | clears the stored refresh token and raises `tokenVersion`, so the access tokens die too; tolerates a missing/unknown token |
@@ -223,6 +224,9 @@ All extend `DomainException` (in `src/shared/domain/`) and are mapped by `Domain
 | `PasswordChangeRequiredException` | 403 (restricted session, `RolesGuard`) |
 | `CurrentPasswordIncorrectException` | 400 (not 401: the session is valid) |
 | `NewPasswordUnchangedException` | 400 |
+| `InvalidCoachDisplayNameException` | 400 |
+| `CoachDisplayNameTakenException` | 400 |
+| `CoachRequiresSignupException` | 400 (`POST /accounts` with `COACH`) |
 
 There must be **exactly one** `DomainException` class: `@Catch(DomainException)` matches on class identity, so a second copy makes the filter silently stop matching and every domain error becomes a `500` with a leaked stack. `src/iam/domain/exceptions/exceptions.spec.ts` loads every `*.exception.ts` file in that folder and asserts each export extends the shared base class with a 4xx status, so a new exception is checked automatically. The shared filter spec uses a local stand-in and imports no slice.
 
@@ -284,16 +288,18 @@ Password policy: 8–20 characters, `@IsPasswordStrong` (see `shared/validators/
 - Reuse detection recognises only the immediately previous refresh token, not the whole token family.
 - No email verification. No real mail provider: forgot password works in development through the outbox only, and production refuses to start until a provider exists.
 - No audit log of account changes.
-- No CI, no Supabase, no Traefik.
+- CI (`.github/workflows/ci.yml`) runs audit, build, ESLint, Prettier and unit tests on a push to `main` only: no e2e, no pull request trigger.
+- No Supabase, no Traefik.
 - Planned hardening and design decisions: `docs/NEXT-FEATURES.md`.
 
 ## 12. Next slices, in dependency order
 
-1. **Athletes** (`CompetitorProfile`) — the registration form already collects profile fields the API ignores. Needs the cédula decisions in `architecture/backend-implications.md`.
-2. **Categories** (`CategoryDefinition`) — eligibility rules; blocked on the age question (competition date vs. birth year).
-3. **Competitions** + `CompetitionCategory` ordering.
-4. **Registrations** (`EventRegistration`) — one row per athlete × category, with bulk approval.
-5. **Results** (`Score`) — blocked on confirming the scoring method with the federation.
+1. **Account profiles** (`account_profiles`, step 3): built as its own slice, `src/profiles/`. See `docs/README-PROFILES.md`.
+2. **Athletes** (`CompetitorProfile`, step 4), the athlete-coach link, then coach-created athletes (step 5) and the judges directory (step 6).
+3. **Categories** (`CategoryDefinition`) — eligibility rules; blocked on the age question (competition date vs. birth year).
+4. **Competitions** + `CompetitionCategory` ordering.
+5. **Registrations** (`EventRegistration`) — one row per athlete × category, with bulk approval.
+6. **Results** (`Score`) — blocked on confirming the scoring method with the federation.
 
 ## 13. File map
 
@@ -301,23 +307,31 @@ Password policy: 8–20 characters, `@IsPasswordStrong` (see `shared/validators/
 src/iam/
 ├── domain/
 │   ├── account.model.ts              # rich entity + LockoutPolicy
+│   ├── coach-profile.model.ts        # display name rules
+│   ├── normalize-email.ts
 │   ├── enums/{account-status,user-roles}
-│   └── exceptions/                   # 16 DomainException subclasses
+│   └── exceptions/                   # 19 DomainException subclasses
 ├── application/
-│   ├── ports/{account.repository.interface,accounts-query,
-│   │           password-hasher.port,token.service.port,
-│   │           refresh-token.port,auth-policy}
-│   └── use-cases/                    # 10 use cases
+│   ├── ports/{account.repository.interface,accounts-query,authenticated-user,
+│   │           coach-registration.repository,mailer.port,
+│   │           password-hasher.port,token.service.port,refresh-token.port,
+│   │           temporary-password-generator.port,auth-policy}
+│   └── use-cases/                    # 11 use cases
 ├── infrastructure/
-│   ├── persistence/{account.orm-entity,typeorm-account.repository}
-│   └── security/{jwt.strategy,jwt-token.service,jwt-key.util,
-│                 bcrypt-password-hasher,refresh-token.service,auth-cookie.util}
+│   ├── mail/outbox-mailer.ts         # development mailer: writes to MAIL_OUTBOX_DIR
+│   ├── persistence/{account.orm-entity,account.mapper,typeorm-account.repository,
+│   │                coach-profile.orm-entity,typeorm-coach-registration.repository}
+│   └── security/{jwt.strategy,jwt-payload.interface,jwt-token.service,jwt-key.util,
+│                 bcrypt-password-hasher,refresh-token.service,auth-cookie.util,
+│                 crypto-temporary-password-generator}
 ├── presentation/
 │   ├── {auth,account}.controller.ts
-│   ├── dtos/{register-account,create-account,login,change-password,accounts-list-request,   # requests
+│   ├── dtos/{register-account,register-coach,create-account,login,change-password,   # requests
+│   │         forgot-password,accounts-list-request,
 │   │         account-response,auth-session-response}                       # responses (OpenAPI)
 │   └── guards/{jwt-auth.guard,roles.guard,same-origin.guard}
-├── testing/{account.fixture,fake-account.repository,fake-refresh-token.service}
+├── testing/{account.fixture,fake-account.repository,fake-coach-registration.repository,
+│            fake-refresh-token.service}
 └── iam.module.ts
 ```
 
@@ -354,6 +368,7 @@ Everything a browser client must do to work with this API. The machine-readable 
 | Route | Success body |
 | --- | --- |
 | `POST /auth/register` | `201 { id, email, role: "ATHLETE", status: "PENDING" }` |
+| `POST /auth/register-coach` | `201 { id, email, role: "COACH", status: "PENDING", displayName }` |
 | `POST /auth/login`, `POST /auth/refresh` | `200 { accessToken, accountId, role, mustChangePassword }`. When `mustChangePassword` is true, show only the change-password screen |
 | `POST /auth/logout` | `200`, empty body |
 | `GET /accounts` | `200 { data: [{ id, email, role, status }], total, page, limit }` |
@@ -386,6 +401,8 @@ Errors are JSON with `statusCode`:
 | any guarded route | `403 PasswordChangeRequiredException` | restricted session (`mustChangePassword`): send the person to the change-password screen |
 | login, register, logout, refresh | `429` | too many tries (login 5/min, logout 5/min, refresh 10/min, register 10/hour, all per IP) |
 | register | `400 AccountAlreadyExistsException` | email already registered |
+| register-coach | `400 CoachDisplayNameTakenException` | another coach already uses that name (ignoring case) |
+| register-coach | `400 InvalidCoachDisplayNameException` | name not 2 to 80 characters after trimming |
 | register | `400` validation | field rules below |
 | refresh | `401 InvalidRefreshTokenException` | not signed in, expired, replaced or revoked: one answer for all |
 | any auth route | `403 CrossOriginRequestException` | the page's origin is not in `FRONTEND_URL`: a deployment error, not a user error |
@@ -401,7 +418,7 @@ Errors are JSON with `statusCode`:
 - **email:** valid address, at most 100 characters. The server trims and lowercases it, so `Ana@X.com` and `ana@x.com` are one account.
 - **password (register, admin create):** 8 to 20 characters with an uppercase letter, a lowercase letter, a digit and a special character. Login only checks length 8 to 20.
 - **register `role`:** optional; if sent it must be `"ATHLETE"`. Any other value is `400`.
-- **`GET /accounts` query:** `email` (fragment, at most 100), `role` (`ADMIN|JUDGE|ATHLETE`), `status` (`PENDING|ACTIVE|INACTIVE`), `page` (≥ 1), `limit` (1 to 100, default 10), `sortOrder` (`ASC|DESC`). Unknown parameters are `400`.
+- **`GET /accounts` query:** `email` (fragment, at most 100), `role` (`ADMIN|JUDGE|COACH|ATHLETE`), `status` (`PENDING|ACTIVE|INACTIVE`), `page` (≥ 1), `limit` (1 to 100, default 10), `sortOrder` (`ASC|DESC`). Unknown parameters are `400`.
 - **`:accountId`:** a UUID, otherwise `400`.
 - **change password:** `currentPassword` 8 to 20 characters; `newPassword` follows the signup password rule.
 

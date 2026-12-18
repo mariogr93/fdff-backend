@@ -2,7 +2,7 @@
 
 API of the FDFF WebApp (Federación Dominicana de Fisicoculturismo y Fitness): athlete registration, competitions, categories, registration approvals and results. The React client is the separate `fdff-front` repository.
 
-Only the IAM slice exists (accounts, authentication, admin account management). Everything else is specified in `docs/PROJECT_CONTEXT.md` but not built: treat that file as a spec, not as a description of the code.
+Two slices exist: IAM (accounts, authentication, admin account management) and profiles (personal data every account completes). Everything else is specified in `docs/PROJECT_CONTEXT.md` but not built: treat that file as a spec, not as a description of the code.
 
 ## Commands
 
@@ -54,6 +54,7 @@ npm run migration:run
 | Folder layout, models, conventions, testing | `docs/ARCHITECTURE.md` |
 | Planned hardening and design decisions | `docs/NEXT-FEATURES.md` |
 | IAM endpoints, flows, env vars | `docs/README-IAM.md` |
+| Profile endpoints, rules, audit | `docs/README-PROFILES.md` |
 | Target domain and infrastructure | `docs/PROJECT_CONTEXT.md` |
 | Database setup and migrations | `README.md` |
 | Frontend contract, Spanish copy | `../fdff-front/CLAUDE.md` |

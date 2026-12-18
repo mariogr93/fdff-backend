@@ -5,6 +5,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { IamModule } from './iam/iam.module';
+import { ProfilesModule } from './profiles/profiles.module';
 import { validateEnv } from './shared/config/validate-env';
 import { DatabaseModule } from './shared/database/database.module';
 
@@ -14,6 +15,7 @@ import { DatabaseModule } from './shared/database/database.module';
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
     DatabaseModule,
     IamModule,
+    ProfilesModule,
   ],
   controllers: [AppController],
   providers: [
