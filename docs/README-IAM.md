@@ -372,6 +372,7 @@ Everything a browser client must do to work with this API. The machine-readable 
 | `POST /auth/login`, `POST /auth/refresh` | `200 { accessToken, accountId, role, mustChangePassword }`. When `mustChangePassword` is true, show only the change-password screen |
 | `POST /auth/logout` | `200`, empty body |
 | `GET /accounts` | `200 { data: [{ id, email, role, status }], total, page, limit }` |
+| `GET /coaches` (any signed-in role) | `200 [{ accountId, displayName }]`, ACTIVE coaches by display name; feeds the athlete's coach selector |
 | `POST /accounts` | `201 { id, email, role, status: "ACTIVE" }` |
 | `POST /accounts/activate/:id`, `/deactivate/:id` | `204`, empty body |
 | `POST /auth/forgot-password` | `202`, empty body, for every address. Tell the person to check their email; never say whether the address exists |

@@ -1,7 +1,7 @@
 # Profiles module
 
-> **Bounded context:** personal data of every account (`Profile`), kept apart from authentication.
-> **Last verified against the code:** 2026-12-16. Decisions: `architecture/backend-implications.md` item 13.
+> **Bounded context:** personal data of every account (`Profile`) and what an athlete adds (`CompetitorProfile`), kept apart from authentication.
+> **Last verified against the code:** 2026-12-19. Decisions: `architecture/backend-implications.md` item 13.
 
 ## 1. Rules
 
@@ -39,7 +39,28 @@ Guards at class level: `JwtAuthGuard`, `RolesGuard`, `@Roles(every role)`; two m
 
 Summary (decided 2026-12-16: cédula and birthdate stay private from judges): `{ accountId, firstName, lastName, gender, age, phone }`, where `age` is whole years today (UTC), from `Profile.ageOn()`.
 
-Only the owner and ADMIN receive the full cédula and birthdate. Masking the cédula in admin views is a frontend rule. Coaches will read their linked athletes' profiles in step 4.
+Only the owner and ADMIN receive the full cédula and birthdate. Masking the cédula in admin views is a frontend rule. Coaches reading their linked athletes' profiles is not built.
+
+### Competitor profile (step 4)
+
+What an athlete adds to the account profile: height, current weight and one optional coach. Stored in `competitor_profiles` (PK and FK `account_id` → `account_profiles`, `ON DELETE CASCADE`; `coach_account_id` → `accounts`, `ON DELETE SET NULL`). Preferred categories wait for the categories slice.
+
+| Method | Path | Roles | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/profiles/me/competitor` | ATHLETE | `200` | `404 CompetitorProfileNotFoundException` |
+| `PUT` | `/profiles/me/competitor` | ATHLETE | `200` | `400` rules below, `409 ProfileRequiredException` |
+| `GET` | `/profiles/:accountId/competitor` | ADMIN | `200` | `404 CompetitorProfileNotFoundException` |
+| `PUT` | `/profiles/:accountId/competitor` | ADMIN | `200`, audited | `400`, `404 ProfileAccountNotFoundException`, `409` |
+
+`PUT` replaces the whole record; every field is optional and `null` or a missing field clears it. Body `{ heightCm?, weightKg?, coachAccountId? }`. Response `{ accountId, heightCm, weightKg, coach: { accountId, displayName } | null }`.
+
+| Field | Rule (in `CompetitorProfile`) | Exception (400) |
+| --- | --- | --- |
+| `heightCm` | whole centimetres, 100 to 250 | `InvalidHeightException` |
+| `weightKg` | 30 to 250, rounded to one decimal | `InvalidWeightException` |
+| `coachAccountId` | an ACTIVE coach when set or changed (from `GET /coaches`); an unchanged link to a coach deactivated later is kept | `CoachNotAvailableException` |
+
+Also: only an ATHLETE has one (`NotAnAthleteException`, 400), and the account profile must exist first (`ProfileRequiredException`, 409). The slice asks IAM about coaches and roles through the `IAccountDirectory` port, implemented with IAM's exported use cases. Admin edits write `profile_audit` rows naming `heightCm`, `weightKg` or `coachAccountId`.
 
 ## 3. Audit
 
@@ -64,12 +85,13 @@ Never log cédula, birthdate or phone. The repository reads only the code and co
 
 ```
 src/profiles/
-├── domain/{profile.model,cedula}.ts, enums/gender.enum.ts, exceptions/ (7)
-├── application/ports/profile.repository.ts
-├── application/use-cases/{get-profile,save-profile}.use-case.ts
-├── infrastructure/persistence/{account-profile.orm-entity,profile-audit.orm-entity,typeorm-profile.repository}.ts
-├── presentation/profiles.controller.ts, dtos/{save-profile,profile-response,profile-summary-response}.dto.ts
-├── testing/fake-profile.repository.ts
+├── domain/{profile.model,cedula,competitor-profile.model}.ts, enums/gender.enum.ts, exceptions/ (13)
+├── application/ports/{profile.repository,competitor-profile.repository,account-directory}.ts
+├── application/use-cases/{get-profile,save-profile,get-competitor-profile,save-competitor-profile}.use-case.ts, competitor-profile.view.ts
+├── infrastructure/iam-account-directory.adapter.ts
+├── infrastructure/persistence/{account-profile,profile-audit,competitor-profile}.orm-entity.ts, typeorm-{profile,competitor-profile}.repository.ts
+├── presentation/{profiles,competitor-profiles}.controller.ts, dtos/{save-profile,profile-response,profile-summary-response,save-competitor-profile,competitor-profile-response}.dto.ts
+├── testing/{fake-profile,fake-competitor-profile}.repository.ts, fake-account-directory.ts
 └── profiles.module.ts
-test/profiles.e2e-spec.ts
+test/{profiles,competitor-profiles}.e2e-spec.ts
 ```

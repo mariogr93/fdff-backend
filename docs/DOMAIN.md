@@ -5,7 +5,8 @@
 | Account | Login identity (email, password hash) with a role: ADMIN, JUDGE, COACH, ATHLETE |
 | CoachProfile | A COACH account's public display name (platform or gym), shown in the athletes' coach selector. Trimmed, 2 to 80 characters, unique ignoring case |
 | Profile (`account_profiles`) | Personal data every account completes, whatever its role: cédula, first name, last name, gender, birthdate, optional phone. Stored only when complete, so "no profile" means "incomplete" |
-| Athlete / CompetitorProfile | A physical competitor (not built): the Profile plus height, weight, photo and coach |
+| CompetitorProfile | What an athlete adds to the Profile: height (100 to 250 cm), current weight (30 to 250 kg, one decimal) and one optional coach, who must be ACTIVE when chosen. Preferred categories and photo are not built |
+| Athlete | A physical competitor: an ATHLETE account with a Profile and, optionally, a CompetitorProfile |
 | Cédula | Dominican national ID: 11 digits, stored without hyphens or spaces, unique per account, no check-digit validation. Personal data: never logged |
 | Category / CategoryDefinition | Competitive branch with rules on gender, age, height and weight |
 | Competition | An official federation show (sanctioned event) |

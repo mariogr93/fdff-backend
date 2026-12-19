@@ -24,6 +24,12 @@ import { RefreshAccountUseCase } from './application/use-cases/refresh-account.u
 import { RegisterAccountUseCase } from './application/use-cases/register-account.use-case';
 import { RegisterCoachUseCase } from './application/use-cases/register-coach.use-case';
 import { I_COACH_REGISTRATION_REPOSITORY } from './application/ports/coach-registration.repository';
+import { I_COACH_DIRECTORY_REPOSITORY } from './application/ports/coach-directory.repository';
+import { FindAccountRoleUseCase } from './application/use-cases/find-account-role.use-case';
+import { FindCoachUseCase } from './application/use-cases/find-coach.use-case';
+import { ListActiveCoachesUseCase } from './application/use-cases/list-active-coaches.use-case';
+import { TypeOrmCoachDirectoryRepository } from './infrastructure/persistence/typeorm-coach-directory.repository';
+import { CoachesController } from './presentation/coaches.controller';
 import { AccountOrmEntity } from './infrastructure/persistence/account.orm-entity';
 import { CoachProfileOrmEntity } from './infrastructure/persistence/coach-profile.orm-entity';
 import { TypeOrmAccountRepository } from './infrastructure/persistence/typeorm-account.repository';
@@ -67,7 +73,7 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
       },
     }),
   ],
-  controllers: [AuthController, AccountController],
+  controllers: [AuthController, AccountController, CoachesController],
   providers: [
     JwtStrategy,
     ChangePasswordUseCase,
@@ -87,6 +93,9 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     SameOriginGuard,
     RegisterAccountUseCase,
     RegisterCoachUseCase,
+    ListActiveCoachesUseCase,
+    FindCoachUseCase,
+    FindAccountRoleUseCase,
     LoginAccountUseCase,
     LogoutAccountUseCase,
     RefreshAccountUseCase,
@@ -122,6 +131,10 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
       useClass: TypeOrmCoachRegistrationRepository,
     },
     {
+      provide: I_COACH_DIRECTORY_REPOSITORY,
+      useClass: TypeOrmCoachDirectoryRepository,
+    },
+    {
       provide: I_PASSWORD_HASHER,
       useClass: BcryptPasswordHasher,
     },
@@ -140,6 +153,8 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
   exports: [
     RegisterAccountUseCase,
     LoginAccountUseCase,
+    FindCoachUseCase,
+    FindAccountRoleUseCase,
     JwtAuthGuard,
     RolesGuard,
   ],

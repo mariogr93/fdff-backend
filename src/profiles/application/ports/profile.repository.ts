@@ -1,4 +1,4 @@
-import { Profile, type ProfileField } from '../../domain/profile.model';
+import { Profile } from '../../domain/profile.model';
 
 export const I_PROFILE_REPOSITORY = 'I_PROFILE_REPOSITORY';
 
@@ -6,7 +6,7 @@ export const I_PROFILE_REPOSITORY = 'I_PROFILE_REPOSITORY';
 export interface ProfileAuditEntry {
   actorAccountId: string;
   targetAccountId: string;
-  changedFields: ProfileField[];
+  changedFields: string[];
 }
 
 export interface IProfileRepository {
