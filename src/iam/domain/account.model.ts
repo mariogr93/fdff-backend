@@ -237,6 +237,19 @@ export class Account {
   }
 
   /**
+   * No session was ever opened: no temporary password used, no refresh token
+   * now or before. Only such an account may be discarded after a failed
+   * provisioning.
+   */
+  hasNeverSignedIn(): boolean {
+    return (
+      this.temporaryPasswordUsedAt === null &&
+      this.refreshTokenHash === null &&
+      this.previousRefreshTokenHash === null
+    );
+  }
+
+  /**
    * First sign-in with the temporary password. The hash stays stored so a
    * second use can be recognised; the session is restricted until the password
    * changes.

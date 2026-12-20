@@ -29,6 +29,10 @@ export class FakeAccountRepository implements IAccountRepository {
     return Promise.resolve(this.list().find((a) => a.email === email) ?? null);
   }
 
+  findByIds(ids: readonly string[]): Promise<Account[]> {
+    return Promise.resolve(this.list().filter((a) => ids.includes(a.id)));
+  }
+
   findByRefreshTokenHash(hash: string): Promise<Account | null> {
     return Promise.resolve(
       this.list().find((a) => a.refreshTokenHash === hash) ?? null,
@@ -51,6 +55,11 @@ export class FakeAccountRepository implements IAccountRepository {
 
   update(account: Account): Promise<void> {
     this.accounts.set(account.id, account);
+    return Promise.resolve();
+  }
+
+  delete(id: string): Promise<void> {
+    this.accounts.delete(id);
     return Promise.resolve();
   }
 

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, Repository } from 'typeorm';
 import {
   AccountsPage,
   IAccountRepository,
@@ -31,6 +31,12 @@ export class TypeOrmAccountRepository implements IAccountRepository {
   async findByEmail(email: string): Promise<Account | null> {
     const row = await this.repository.findOne({ where: { email } });
     return row ? toAccountDomain(row) : null;
+  }
+
+  async findByIds(ids: readonly string[]): Promise<Account[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.repository.find({ where: { id: In([...ids]) } });
+    return rows.map(toAccountDomain);
   }
 
   async findByRefreshTokenHash(hash: string): Promise<Account | null> {
@@ -64,6 +70,10 @@ export class TypeOrmAccountRepository implements IAccountRepository {
 
   async update(account: Account): Promise<void> {
     await this.repository.save(toAccountOrm(account));
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.repository.delete({ id });
   }
 
   async updateIfRefreshTokenHashIs(

@@ -2,12 +2,17 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { IamModule } from '../iam/iam.module';
 import { I_ACCOUNT_DIRECTORY } from './application/ports/account-directory';
+import { I_COACHED_ATHLETE_REPOSITORY } from './application/ports/coached-athlete.repository';
 import { I_COMPETITOR_PROFILE_REPOSITORY } from './application/ports/competitor-profile.repository';
+import { CreateCoachedAthleteUseCase } from './application/use-cases/create-coached-athlete.use-case';
+import { ListCoachedAthletesUseCase } from './application/use-cases/list-coached-athletes.use-case';
 import { GetCompetitorProfileUseCase } from './application/use-cases/get-competitor-profile.use-case';
 import { SaveCompetitorProfileUseCase } from './application/use-cases/save-competitor-profile.use-case';
 import { CompetitorProfileOrmEntity } from './infrastructure/persistence/competitor-profile.orm-entity';
+import { TypeOrmCoachedAthleteRepository } from './infrastructure/persistence/typeorm-coached-athlete.repository';
 import { TypeOrmCompetitorProfileRepository } from './infrastructure/persistence/typeorm-competitor-profile.repository';
 import { IamAccountDirectory } from './infrastructure/iam-account-directory.adapter';
+import { CoachedAthletesController } from './presentation/coached-athletes.controller';
 import { CompetitorProfilesController } from './presentation/competitor-profiles.controller';
 import { I_PROFILE_REPOSITORY } from './application/ports/profile.repository';
 import { GetProfileUseCase } from './application/use-cases/get-profile.use-case';
@@ -30,16 +35,26 @@ import { ProfilesController } from './presentation/profiles.controller';
       ProfileAuditOrmEntity,
     ]),
   ],
-  controllers: [ProfilesController, CompetitorProfilesController],
+  controllers: [
+    ProfilesController,
+    CompetitorProfilesController,
+    CoachedAthletesController,
+  ],
   providers: [
     GetProfileUseCase,
     SaveProfileUseCase,
     GetCompetitorProfileUseCase,
     SaveCompetitorProfileUseCase,
+    CreateCoachedAthleteUseCase,
+    ListCoachedAthletesUseCase,
     { provide: I_PROFILE_REPOSITORY, useClass: TypeOrmProfileRepository },
     {
       provide: I_COMPETITOR_PROFILE_REPOSITORY,
       useClass: TypeOrmCompetitorProfileRepository,
+    },
+    {
+      provide: I_COACHED_ATHLETE_REPOSITORY,
+      useClass: TypeOrmCoachedAthleteRepository,
     },
     { provide: I_ACCOUNT_DIRECTORY, useClass: IamAccountDirectory },
   ],

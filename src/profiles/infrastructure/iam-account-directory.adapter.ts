@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { DiscardProvisionedAccountUseCase } from '../../iam/application/use-cases/discard-provisioned-account.use-case';
+import { FindAccountsUseCase } from '../../iam/application/use-cases/find-accounts.use-case';
+import { ProvisionAthleteUseCase } from '../../iam/application/use-cases/provision-athlete.use-case';
 import { FindAccountRoleUseCase } from '../../iam/application/use-cases/find-account-role.use-case';
 import { FindCoachUseCase } from '../../iam/application/use-cases/find-coach.use-case';
 import { UserRoles } from '../../iam/domain/enums/user-roles.enums';
 import {
+  AccountInfo,
   CoachInfo,
   IAccountDirectory,
+  ProvisionedAthleteInfo,
 } from '../application/ports/account-directory';
 
 /** Answers the profiles slice's questions through IAM's exported use cases. */
@@ -13,6 +18,9 @@ export class IamAccountDirectory implements IAccountDirectory {
   constructor(
     private readonly findAccountRole: FindAccountRoleUseCase,
     private readonly findCoachUseCase: FindCoachUseCase,
+    private readonly findAccountsUseCase: FindAccountsUseCase,
+    private readonly provisionAthleteUseCase: ProvisionAthleteUseCase,
+    private readonly discardUseCase: DiscardProvisionedAccountUseCase,
   ) {}
 
   findRole(accountId: string): Promise<UserRoles | null> {
@@ -21,5 +29,20 @@ export class IamAccountDirectory implements IAccountDirectory {
 
   findCoach(accountId: string): Promise<CoachInfo | null> {
     return this.findCoachUseCase.execute(accountId);
+  }
+
+  findAccounts(ids: readonly string[]): Promise<AccountInfo[]> {
+    return this.findAccountsUseCase.execute(ids);
+  }
+
+  provisionAthlete(
+    accountId: string,
+    email: string,
+  ): Promise<ProvisionedAthleteInfo> {
+    return this.provisionAthleteUseCase.execute({ accountId, email });
+  }
+
+  async discardProvisionedAccount(accountId: string): Promise<void> {
+    await this.discardUseCase.execute(accountId);
   }
 }

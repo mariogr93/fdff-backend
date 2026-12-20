@@ -62,6 +62,21 @@ What an athlete adds to the account profile: height, current weight and one opti
 
 Also: only an ATHLETE has one (`NotAnAthleteException`, 400), and the account profile must exist first (`ProfileRequiredException`, 409). The slice asks IAM about coaches and roles through the `IAccountDirectory` port, implemented with IAM's exported use cases. Admin edits write `profile_audit` rows naming `heightCm`, `weightKg` or `coachAccountId`.
 
+### Coach-created athletes (step 5)
+
+An ACTIVE coach creates an athlete linked to them. Routes under `/coaches/me/athletes` (class-level `@Roles(COACH)`); the coach is always the signed-in account, so there is no coach id in the path or the body.
+
+| Method | Path | Success | Errors |
+| --- | --- | --- | --- |
+| `POST` | `/coaches/me/athletes` | `201 { accountId, email, temporaryPassword }` | `400` validation, `InvalidCedula`, `InvalidBirthdate`, `InvalidHeight`, `InvalidWeight`, `CoachNotAvailable`, `CedulaAlreadyRegistered`, `AccountAlreadyExists` (email taken) |
+| `GET` | `/coaches/me/athletes` | `200 [{ accountId, email, firstName, lastName, status }]`, by last then first name | |
+
+Body: `email` plus the personal data of `PUT /profiles/me` (cédula, names, gender, birthdate, optional phone) and optional `heightCm` and `weightKg`. There is no role or coach field; unknown fields are refused.
+
+`CreateCoachedAthleteUseCase`: validates `Profile` and `CompetitorProfile` first, requires the coach to be ACTIVE, checks the cédula is free, then asks IAM to create the account (`ProvisionAthleteUseCase`: ACTIVE ATHLETE, random real password nobody sees, temporary password with no expiry). It stores both profiles and one `profile_audit` row (actor = the coach, field names only) in one transaction (`ICoachedAthleteRepository.create`). If that fails (a cédula race), `DiscardProvisionedAccountUseCase` deletes the account, only if it never signed in, and the error is rethrown.
+
+The temporary password (`Fdff$` + a word + 4 digits, for example `Fdff$Tigre4827`) is in the response once, stored only as a hash and never logged. The athlete signs in with it once, gets the restricted session, and must set a password; the profile gate is skipped because the profiles already exist. A coach reads only the list for now; reading and editing an athlete's full profile waits (`NEXT-FEATURES.md`).
+
 ## 3. Audit
 
 `profile_audit` (`id`, `actor_account_id`, `target_account_id`, `changed_fields text[]`, `created_at`) records an edit made by someone other than the owner: field names only, never values. Written in the same transaction as the profile. No row when nothing changed or when the owner edits. No foreign keys, so the history outlives the accounts. Reads are not audited.
@@ -75,6 +90,7 @@ Never log cédula, birthdate or phone. The repository reads only the code and co
 - One port, `IProfileRepository.save(profile, audit | null)`, writes profile and audit in one transaction (the plan had a separate audit port; merged for atomicity).
 - `AccountProfileOrmEntity` declares its foreign key with `@OneToOne('AccountOrmEntity')`, a string, so the slice imports no IAM ORM class. Renaming that class breaks it.
 - Who may call what is decided by `@Roles` on the controller; `SaveProfileUseCase` decides only what is audited.
+- Creating a coached athlete spans two slices with no shared transaction: IAM creates the account, this slice stores the profiles, and a failure discards the account (compensation). Everything that can be validated is checked before the account exists, so the discard only covers a cédula race.
 
 ## 6. Open
 
@@ -85,13 +101,13 @@ Never log cédula, birthdate or phone. The repository reads only the code and co
 
 ```
 src/profiles/
-├── domain/{profile.model,cedula,competitor-profile.model}.ts, enums/gender.enum.ts, exceptions/ (13)
-├── application/ports/{profile.repository,competitor-profile.repository,account-directory}.ts
-├── application/use-cases/{get-profile,save-profile,get-competitor-profile,save-competitor-profile}.use-case.ts, competitor-profile.view.ts
+├── domain/{profile.model,cedula,competitor-profile.model}.ts, enums/gender.enum.ts, exceptions/ (17)
+├── application/ports/{profile.repository,competitor-profile.repository,coached-athlete.repository,account-directory}.ts
+├── application/use-cases/{get-profile,save-profile,get-competitor-profile,save-competitor-profile,create-coached-athlete,list-coached-athletes}.use-case.ts, competitor-profile.view.ts
 ├── infrastructure/iam-account-directory.adapter.ts
-├── infrastructure/persistence/{account-profile,profile-audit,competitor-profile}.orm-entity.ts, typeorm-{profile,competitor-profile}.repository.ts
-├── presentation/{profiles,competitor-profiles}.controller.ts, dtos/{save-profile,profile-response,profile-summary-response,save-competitor-profile,competitor-profile-response}.dto.ts
-├── testing/{fake-profile,fake-competitor-profile}.repository.ts, fake-account-directory.ts
+├── infrastructure/persistence/{account-profile,profile-audit,competitor-profile}.orm-entity.ts, typeorm-{profile,competitor-profile,coached-athlete}.repository.ts
+├── presentation/{profiles,competitor-profiles,coached-athletes}.controller.ts, dtos/{save-profile,profile-response,profile-summary-response,save-competitor-profile,competitor-profile-response,create-coached-athlete,created-athlete-response,coached-athlete-response}.dto.ts
+├── testing/{fake-profile,fake-competitor-profile,fake-coached-athlete}.repository.ts, fake-account-directory.ts
 └── profiles.module.ts
-test/{profiles,competitor-profiles}.e2e-spec.ts
+test/{profiles,competitor-profiles,coached-athletes}.e2e-spec.ts
 ```

@@ -2,6 +2,7 @@ import {
   IProfileRepository,
   ProfileAuditEntry,
 } from '../application/ports/profile.repository';
+import { Cedula } from '../domain/cedula';
 import { CedulaAlreadyRegisteredException } from '../domain/exceptions/cedula-already-registered.exception';
 import { ProfileAccountNotFoundException } from '../domain/exceptions/profile-account-not-found.exception';
 import { Profile } from '../domain/profile.model';
@@ -23,6 +24,14 @@ export class FakeProfileRepository implements IProfileRepository {
 
   findByAccountId(accountId: string): Promise<Profile | null> {
     return Promise.resolve(this.profiles.get(accountId) ?? null);
+  }
+
+  isCedulaTaken(cedula: Cedula): Promise<boolean> {
+    return Promise.resolve(
+      [...this.profiles.values()].some((profile) =>
+        profile.cedula.equals(cedula),
+      ),
+    );
   }
 
   save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void> {

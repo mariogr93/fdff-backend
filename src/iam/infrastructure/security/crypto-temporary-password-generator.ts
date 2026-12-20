@@ -1,34 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { randomInt } from 'crypto';
 import { ITemporaryPasswordGeneratorPort } from '../../application/ports/temporary-password-generator.port';
+import { TEMPORARY_PASSWORD_WORDS } from './temporary-password-words';
 
-// Look-alike characters (I, O, l, o, 0, 1) are left out: the password is often
-// read from a screen or a message and typed by hand.
-const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const LOWER = 'abcdefghijkmnpqrstuvwxyz';
-const DIGITS = '23456789';
-const SYMBOLS = '#$%&*+?@!';
-const LENGTH = 8;
-
-const pick = (alphabet: string): string => alphabet[randomInt(alphabet.length)];
+const PREFIX = 'Fdff$';
+const DIGITS = 4;
 
 /**
- * Eight characters: at least one upper-case letter, one lower-case letter and
- * one digit, and exactly one symbol, so it also meets the signup strength rule.
- * Every choice and the final order come from crypto.randomInt.
+ * Easy to read aloud and type: "Fdff$" + a random word + 4 random digits, for
+ * example Fdff$Tigre4827 (decided 2026-12-19). About 2 million combinations;
+ * with the login lockout (5 tries per 15 minutes) guessing takes years. The
+ * word and digits come from crypto.randomInt, never from the person's name or
+ * email. Meets the signup strength rule: upper, lower, digit, symbol, 8–20.
  */
 @Injectable()
 export class CryptoTemporaryPasswordGenerator implements ITemporaryPasswordGeneratorPort {
   generate(): string {
-    const chars = [pick(UPPER), pick(LOWER), pick(DIGITS), pick(SYMBOLS)];
-    const rest = UPPER + LOWER + DIGITS;
-    while (chars.length < LENGTH) chars.push(pick(rest));
-
-    // Fisher-Yates, so the guaranteed characters are not always in front.
-    for (let i = chars.length - 1; i > 0; i--) {
-      const j = randomInt(i + 1);
-      [chars[i], chars[j]] = [chars[j], chars[i]];
-    }
-    return chars.join('');
+    const word =
+      TEMPORARY_PASSWORD_WORDS[randomInt(TEMPORARY_PASSWORD_WORDS.length)];
+    const digits = String(randomInt(10 ** DIGITS)).padStart(DIGITS, '0');
+    return `${PREFIX}${word}${digits}`;
   }
 }

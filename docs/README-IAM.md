@@ -155,6 +155,9 @@ Repository methods: `findById`, `findByEmail`, `findByRefreshTokenHash`, `findBy
 | `ActivateAccountUseCase` / `DeactivateAccountUseCase` | existence → `404`, then the domain transition. Deactivate first refuses `actorId === accountId` (`409`), and refuses to deactivate the last active `ADMIN` (`409`, `LastAdminException`; counted through `countByRoleAndStatus`, not atomic with the write) |
 | `ChangePasswordUseCase` | wrong current password → `400`; new equal to current → `400`. Hashes the new one and calls `Account.changePassword()` (ends all sessions, raises `tokenVersion`). Opens no session |
 | `RequestTemporaryPasswordUseCase` | forgot password: same answer for every address; generates and hashes a temporary password on every path (uniform timing); only an `ACTIVE` account stores it (`withTemporaryPassword`, 1 hour) and gets the mail, which is sent without being awaited |
+| `ProvisionAthleteUseCase` | exported for the profiles slice: creates an `ACTIVE` ATHLETE with a random real password nobody sees and a temporary password with no expiry; returns the plain temporary password once |
+| `DiscardProvisionedAccountUseCase` | exported: deletes an account created by the one above, only when it never signed in (`Account.hasNeverSignedIn()`) |
+| `FindAccountsUseCase` | exported: email and status of the given ids, no credentials |
 | `GetAccountsUseCase` | always paginated |
 
 ### Login flow, and why its order matters
@@ -188,7 +191,7 @@ Set-Cookie: refresh_token  +  JSON { accessToken, accountId, role, mustChangePas
 
 ### Temporary password
 
-A temporary password is stored beside the real one (`withTemporaryPassword`), so the real password keeps working and a stranger cannot lock the owner out. `POST /auth/forgot-password` issues one (valid one hour); coach-created athletes will too (no expiry). The generator (`I_TEMPORARY_PASSWORD_GENERATOR`) makes 8 characters with upper, lower, digit and exactly one symbol, without look-alikes (I, O, l, o, 0, 1). The mail goes through `I_MAILER`; the only adapter is `OutboxMailer`, which writes each message to `MAIL_OUTBOX_DIR` (default `.dev-outbox/`, gitignored, files mode 600) and never logs it.
+A temporary password is stored beside the real one (`withTemporaryPassword`), so the real password keeps working and a stranger cannot lock the owner out. `POST /auth/forgot-password` issues one (valid one hour); coach-created athletes get one too (no expiry; `ProvisionAthleteUseCase`). The generator (`I_TEMPORARY_PASSWORD_GENERATOR`) makes `Fdff$` + a random capitalized Spanish word (208 neutral words, no accents, in `temporary-password-words.ts`) + 4 random digits, for example `Fdff$Tigre4827`: easy to say and type, about 2 million combinations, and with the lockout (5 tries per 15 minutes) guessing takes years. It uses `crypto.randomInt` and is never derived from a name or email. It meets the signup strength rule. The mail goes through `I_MAILER`; the only adapter is `OutboxMailer`, which writes each message to `MAIL_OUTBOX_DIR` (default `.dev-outbox/`, gitignored, files mode 600) and never logs it.
 
 - **First sign-in with it** opens a restricted session: `mustChangePassword` is true in the login and refresh answers, and `RolesGuard` answers `403 PasswordChangeRequiredException` on every guarded route except those marked `@AllowWhilePasswordChangePending()` (only `POST /auth/change-password`). The flag is read from the database per request, not from the token.
 - **Changing the password** accepts the temporary password as `currentPassword` (even after its expiry: the restricted session already proved it at sign-in), clears the flag and the temporary password, and ends every session: sign in again with the new password.

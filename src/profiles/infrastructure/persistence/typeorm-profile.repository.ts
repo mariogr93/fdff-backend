@@ -6,6 +6,7 @@ import {
   IProfileRepository,
   ProfileAuditEntry,
 } from '../../application/ports/profile.repository';
+import { Cedula } from '../../domain/cedula';
 import { CedulaAlreadyRegisteredException } from '../../domain/exceptions/cedula-already-registered.exception';
 import { ProfileAccountNotFoundException } from '../../domain/exceptions/profile-account-not-found.exception';
 import { Profile } from '../../domain/profile.model';
@@ -34,6 +35,12 @@ export class TypeOrmProfileRepository implements IProfileRepository {
           phone: row.phone,
         })
       : null;
+  }
+
+  async isCedulaTaken(cedula: Cedula): Promise<boolean> {
+    return this.dataSource
+      .getRepository(AccountProfileOrmEntity)
+      .existsBy({ cedula: cedula.value });
   }
 
   async save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void> {

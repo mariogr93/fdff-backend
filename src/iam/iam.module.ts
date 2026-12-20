@@ -26,6 +26,9 @@ import { RegisterCoachUseCase } from './application/use-cases/register-coach.use
 import { I_COACH_REGISTRATION_REPOSITORY } from './application/ports/coach-registration.repository';
 import { I_COACH_DIRECTORY_REPOSITORY } from './application/ports/coach-directory.repository';
 import { FindAccountRoleUseCase } from './application/use-cases/find-account-role.use-case';
+import { DiscardProvisionedAccountUseCase } from './application/use-cases/discard-provisioned-account.use-case';
+import { FindAccountsUseCase } from './application/use-cases/find-accounts.use-case';
+import { ProvisionAthleteUseCase } from './application/use-cases/provision-athlete.use-case';
 import { FindCoachUseCase } from './application/use-cases/find-coach.use-case';
 import { ListActiveCoachesUseCase } from './application/use-cases/list-active-coaches.use-case';
 import { TypeOrmCoachDirectoryRepository } from './infrastructure/persistence/typeorm-coach-directory.repository';
@@ -96,6 +99,9 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     ListActiveCoachesUseCase,
     FindCoachUseCase,
     FindAccountRoleUseCase,
+    FindAccountsUseCase,
+    ProvisionAthleteUseCase,
+    DiscardProvisionedAccountUseCase,
     LoginAccountUseCase,
     LogoutAccountUseCase,
     RefreshAccountUseCase,
@@ -155,6 +161,9 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     LoginAccountUseCase,
     FindCoachUseCase,
     FindAccountRoleUseCase,
+    FindAccountsUseCase,
+    ProvisionAthleteUseCase,
+    DiscardProvisionedAccountUseCase,
     JwtAuthGuard,
     RolesGuard,
   ],

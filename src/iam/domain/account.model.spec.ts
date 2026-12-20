@@ -447,6 +447,22 @@ describe('Account', () => {
       expect(account.hasLiveTemporaryPassword(NOW)).toBe(live);
     });
 
+    it('has never signed in until a temporary password or a session was used', () => {
+      expect(makeAccount().hasNeverSignedIn()).toBe(true);
+      expect(
+        makeAccount({ temporaryPasswordHash: 'temp' }).hasNeverSignedIn(),
+      ).toBe(true);
+      expect(
+        makeAccount({ temporaryPasswordUsedAt: NOW }).hasNeverSignedIn(),
+      ).toBe(false);
+      expect(makeAccount({ refreshTokenHash: 'r' }).hasNeverSignedIn()).toBe(
+        false,
+      );
+      expect(
+        makeAccount({ previousRefreshTokenHash: 'p' }).hasNeverSignedIn(),
+      ).toBe(false);
+    });
+
     it('marks the account restricted and used on first use, keeping the hash', () => {
       const used = makeAccount({
         temporaryPasswordHash: 'temp',

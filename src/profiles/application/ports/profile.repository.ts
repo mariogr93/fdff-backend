@@ -1,3 +1,4 @@
+import { Cedula } from '../../domain/cedula';
 import { Profile } from '../../domain/profile.model';
 
 export const I_PROFILE_REPOSITORY = 'I_PROFILE_REPOSITORY';
@@ -11,6 +12,9 @@ export interface ProfileAuditEntry {
 
 export interface IProfileRepository {
   findByAccountId(accountId: string): Promise<Profile | null>;
+
+  /** Whether any account already has this cédula. */
+  isCedulaTaken(cedula: Cedula): Promise<boolean>;
 
   /**
    * Inserts or replaces the profile and, when given, writes the audit entry,

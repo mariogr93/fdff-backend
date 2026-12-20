@@ -14,6 +14,8 @@ export interface AccountsPage {
 export interface IAccountRepository {
   findById(id: string): Promise<Account | null>;
   findByEmail(email: string): Promise<Account | null>;
+  /** The accounts that exist among `ids`, in no particular order. */
+  findByIds(ids: readonly string[]): Promise<Account[]>;
   findByRefreshTokenHash(hash: string): Promise<Account | null>;
   /** The token a rotation just replaced; finding one means it was reused. */
   findByPreviousRefreshTokenHash(hash: string): Promise<Account | null>;
@@ -23,6 +25,8 @@ export interface IAccountRepository {
    */
   save(account: Account): Promise<void>;
   update(account: Account): Promise<void>;
+  /** Removes the account; rows that reference it follow their ON DELETE rule. */
+  delete(id: string): Promise<void>;
   /**
    * Writes only if the stored refresh hash still equals `expectedHash`, and
    * says whether it did. Guards a read-then-write against a concurrent writer

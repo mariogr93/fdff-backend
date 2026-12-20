@@ -122,7 +122,7 @@ describe('Forgot password (e2e)', () => {
     const res = await forgot(email);
     expect(res.status).toBe(202);
     const mail = await mailFor(email);
-    expect(mail?.temporaryPassword).toHaveLength(8);
+    expect(mail?.temporaryPassword).toMatch(/^Fdff\$[A-Z][a-z]+\d{4}$/);
     expect(mail?.expiresAt).not.toBeNull();
 
     const temp = await login(email, mail!.temporaryPassword);
