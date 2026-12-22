@@ -14,7 +14,7 @@ const hasher = (): IPasswordHasherPort => ({
 const signup = { email: 'athlete@fdff.test', plainPassword: 'Str0ng$pass' };
 
 describe('RegisterAccountUseCase (public self-signup)', () => {
-  it('creates a PENDING ATHLETE', async () => {
+  it('creates an ACTIVE ATHLETE', async () => {
     const repo = new FakeAccountRepository();
 
     const account = await new RegisterAccountUseCase(repo, hasher()).execute(
@@ -22,8 +22,8 @@ describe('RegisterAccountUseCase (public self-signup)', () => {
     );
 
     expect(account.role).toBe(UserRoles.ATHLETE);
-    expect(account.status).toBe(AccountStatus.PENDING);
-    expect(account.isActive()).toBe(false);
+    expect(account.status).toBe(AccountStatus.ACTIVE);
+    expect(account.isActive()).toBe(true);
   });
 
   /**

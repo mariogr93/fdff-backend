@@ -21,8 +21,8 @@ import {
 
 /**
  * Public coach signup. Like RegisterAccountUseCase there is no role field:
- * this use case can only produce a PENDING COACH, and the coach appears in the
- * athletes' selector only after an admin activates the account.
+ * this use case can only produce an ACTIVE COACH, who signs in at once and is
+ * listed in the athletes' selector (decided 2026-12-20).
  */
 export interface RegisterCoachCommand {
   email: string;
@@ -61,8 +61,7 @@ export class RegisterCoachUseCase {
       email,
       await this.passwordHasher.hash(command.plainPassword),
       UserRoles.COACH,
-      // An admin must activate the account before it can sign in.
-      AccountStatus.PENDING,
+      AccountStatus.ACTIVE,
     );
 
     await this.coachRepo.save(account, profile);

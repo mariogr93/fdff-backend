@@ -110,8 +110,9 @@ export class Account {
   }
 
   /**
-   * Makes the account usable, whether it is newly registered (PENDING) or was
-   * disabled earlier (INACTIVE) — the admin accounts page toggles both ways.
+   * Makes the account usable, whether it is waiting for approval (PENDING,
+   * unused until judges can request an account) or was disabled earlier
+   * (INACTIVE) — the admin accounts page toggles both ways.
    */
   activate(): Account {
     if (this.status === AccountStatus.ACTIVE) {

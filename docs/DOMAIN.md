@@ -18,9 +18,9 @@ Naming: never `User` for physical or competition data; never `Type` or `Division
 
 ## Lifecycles
 
-- `Account.status` is `PENDING | ACTIVE | INACTIVE`. An admin activates an account so a person can sign in.
+- `Account.status` is `PENDING | ACTIVE | INACTIVE`. Athlete and coach signups start `ACTIVE` and sign in at once (2026-12-20); judges and admins are created `ACTIVE` by an admin, so they never self-register. `PENDING` is kept for a future judge-request flow and nothing produces it today.
 - `EventRegistration.status` will be `PENDING | APPROVED | REJECTED`. A judge approves a registration so an athlete can compete.
-- There is no `APPROVED` or `REJECTED` account status and no `AccountNotApprovedException`. Deactivating a `PENDING` account expresses a rejection at the account level.
+- There is no `APPROVED` or `REJECTED` account status and no `AccountNotApprovedException`. Deactivating an account revokes its access.
 
 ## Business rules
 

@@ -66,7 +66,7 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 | --- | --- | --- | --- |
 | Who | anyone, unauthenticated | anyone, unauthenticated | `ADMIN` only |
 | Role | **no role parameter exists** — always `ATHLETE` | **no role parameter exists** — always `COACH` | explicit; `COACH` refused (`400`) |
-| Status | `PENDING` (admin must activate) | `PENDING` (admin must activate) | `ACTIVE` immediately |
+| Status | `ACTIVE` immediately | `ACTIVE` immediately | `ACTIVE` immediately |
 
 **Coach signup.** Body `{ email, password, displayName }`; answers the account projection plus `displayName`. `RegisterCoachUseCase` inserts the account and its `coach_profiles` row in one transaction (`ICoachRegistrationRepository`), so a coach never exists without its display name. The name is trimmed and must be 2 to 80 characters (`InvalidCoachDisplayNameException`, `400`) and unique ignoring case, enforced by the unique index on `lower(display_name)` (`CoachDisplayNameTakenException`, `400`). `CreateAccountUseCase` refuses `COACH` (`CoachRequiresSignupException`, `400`) because it collects no display name.
 
@@ -115,13 +115,13 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 
 | From → To | Result |
 | --- | --- |
-| `PENDING` → `ACTIVE` | allowed (approve a registration) |
+| `PENDING` → `ACTIVE` | allowed (approve a request; nothing produces `PENDING` today) |
 | `INACTIVE` → `ACTIVE` | allowed (reinstate — the admin page is a toggle) |
 | `ACTIVE` → `ACTIVE` | `AccountAlreadyActiveException` → `409` |
 | `ACTIVE` / `PENDING` → `INACTIVE` | allowed; also clears the refresh token fields and raises `tokenVersion`, so existing access tokens stop working. Refused for the last active `ADMIN` and for your own account (`409`, checked in the use case) |
 | `INACTIVE` → `INACTIVE` | `AccountAlreadyInactiveException` → `409` |
 
-Deactivating a `PENDING` account is how a registration is rejected — the enum has no `REJECTED` value.
+`PENDING` is kept for a future judge-request flow: since 2026-12-20 athlete and coach signups start `ACTIVE`, and only an admin creates judges and admins. The enum has no `REJECTED` value.
 
 ## 5. Ports & adapters
 
@@ -146,8 +146,8 @@ Repository methods: `findById`, `findByEmail`, `findByRefreshTokenHash`, `findBy
 
 | Use case | Enforces |
 | --- | --- |
-| `RegisterAccountUseCase` | duplicate email → `409`-free `400`; always `ATHLETE` + `PENDING` |
-| `RegisterCoachUseCase` | always `COACH` + `PENDING`; account and `coach_profiles` row in one transaction; display name rules |
+| `RegisterAccountUseCase` | duplicate email → `409`-free `400`; always `ATHLETE` + `ACTIVE` |
+| `RegisterCoachUseCase` | always `COACH` + `ACTIVE`; account and `coach_profiles` row in one transaction; display name rules |
 | `CreateAccountUseCase` | admin-provisioned; explicit role, `ACTIVE`; refuses `COACH` |
 | `LoginAccountUseCase` | lockout, timing-safe compare, active-only, rotation |
 | `RefreshAccountUseCase` | hash lookup, active-only, server-side expiry, single-use rotation (guarded write), opaque failure |
@@ -370,8 +370,8 @@ Everything a browser client must do to work with this API. The machine-readable 
 
 | Route | Success body |
 | --- | --- |
-| `POST /auth/register` | `201 { id, email, role: "ATHLETE", status: "PENDING" }` |
-| `POST /auth/register-coach` | `201 { id, email, role: "COACH", status: "PENDING", displayName }` |
+| `POST /auth/register` | `201 { id, email, role: "ATHLETE", status: "ACTIVE" }` |
+| `POST /auth/register-coach` | `201 { id, email, role: "COACH", status: "ACTIVE", displayName }` |
 | `POST /auth/login`, `POST /auth/refresh` | `200 { accessToken, accountId, role, mustChangePassword }`. When `mustChangePassword` is true, show only the change-password screen |
 | `POST /auth/logout` | `200`, empty body |
 | `GET /accounts` | `200 { data: [{ id, email, role, status }], total, page, limit }` |
@@ -399,7 +399,7 @@ Errors are JSON with `statusCode`:
 | Call | Status | Meaning, and what to show |
 | --- | --- | --- |
 | login | `401 InvalidCredentialsException` | wrong email or password (deliberately the same answer for both) |
-| login | `401 AccountNotActivatedException` | right password, account `PENDING` or `INACTIVE`: "your account awaits approval" |
+| login | `401 AccountNotActivatedException` | right password, account `PENDING` or `INACTIVE`: "your account is not active" (a deactivated account, or a `PENDING` one once judge requests exist) |
 | login | `423 AccountLockedException` | right password, locked for 15 minutes after 5 failures |
 | login | `401 TemporaryPasswordAlreadyUsedException` | the temporary password was used before and the password never changed: the account is now inactive, ask an administrator |
 | any guarded route | `403 PasswordChangeRequiredException` | restricted session (`mustChangePassword`): send the person to the change-password screen |

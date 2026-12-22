@@ -16,7 +16,7 @@ import {
 
 /**
  * Public self-signup. There is deliberately no role field: this use case can
- * only ever produce a PENDING ATHLETE, so no request — however it is shaped,
+ * only ever produce an ACTIVE ATHLETE, so no request — however it is shaped,
  * and whatever a controller or guard gets wrong — can escalate through it.
  * Privileged accounts come from CreateAccountUseCase, which is admin-only.
  */
@@ -46,8 +46,9 @@ export class RegisterAccountUseCase {
       email,
       await this.passwordHasher.hash(command.plainPassword),
       UserRoles.ATHLETE,
-      // An admin must activate the account before it can sign in.
-      AccountStatus.PENDING,
+      // Athletes sign in at once (decided 2026-12-20). Only judges and admins
+      // need an administrator's approval, because of what they can change.
+      AccountStatus.ACTIVE,
     );
 
     await this.accountRepo.save(account);

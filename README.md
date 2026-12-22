@@ -128,8 +128,8 @@ Separate endpoints, on purpose:
 
 | Endpoint | Who | Creates |
 |----------|-----|---------|
-| `POST /api/auth/register` | public, unauthenticated | always a `PENDING` `ATHLETE` — an admin must activate it before it can sign in |
-| `POST /api/auth/register-coach` | public, unauthenticated | always a `PENDING` `COACH` with a display name (unique ignoring case) — an admin must activate it |
+| `POST /api/auth/register` | public, unauthenticated | always an `ACTIVE` `ATHLETE`, who can sign in at once |
+| `POST /api/auth/register-coach` | public, unauthenticated | always an `ACTIVE` `COACH` with a display name (unique ignoring case), who can sign in at once |
 | `POST /api/accounts` | `ADMIN` only (Bearer token) | any role, `ACTIVE` immediately |
 
 The public route takes no role: `RegisterAccountUseCase` has no role parameter at all, so nothing reaching it can produce a privileged account. Admin account management lives on the same `/api/accounts` resource:

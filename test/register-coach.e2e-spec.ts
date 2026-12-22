@@ -102,7 +102,7 @@ describe('Coach signup (e2e)', () => {
     await app.close();
   });
 
-  it('1. creates a PENDING coach and stores its profile', async () => {
+  it('1. creates an ACTIVE coach and stores its profile', async () => {
     const res = await http()
       .post('/api/auth/register-coach')
       .send({
@@ -116,7 +116,7 @@ describe('Coach signup (e2e)', () => {
     expect(coach).toMatchObject({
       email: coachEmail,
       role: 'COACH',
-      status: 'PENDING',
+      status: 'ACTIVE',
       displayName,
     });
 
@@ -158,16 +158,7 @@ describe('Coach signup (e2e)', () => {
     expect((res.body as ErrorBody).error).toBe('AccountAlreadyExistsException');
   });
 
-  it('4. keeps the coach out until an admin activates it', async () => {
-    expect((await login(coachEmail, PASSWORD)).status).not.toBe(200);
-
-    const admin = await login(adminEmail, ADMIN_PASSWORD);
-    expect(admin.status).toBe(200);
-    const activated = await http()
-      .post(`/api/accounts/activate/${coach.id}`)
-      .set('Authorization', `Bearer ${(admin.body as Session).accessToken}`);
-    expect(activated.status).toBe(204);
-
+  it('4. lets the coach sign in at once, without an administrator', async () => {
     expect((await login(coachEmail, PASSWORD)).status).toBe(200);
   });
 

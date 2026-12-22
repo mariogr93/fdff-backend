@@ -34,7 +34,7 @@ npm run migration:run
 
 ## Two lifecycles that are easy to confuse
 
-- `Account.status` is `PENDING | ACTIVE | INACTIVE`. An admin activates an account so a person can sign in. Deactivating a `PENDING` account is how a signup is rejected; there is no `APPROVED` or `REJECTED` account status.
+- `Account.status` is `PENDING | ACTIVE | INACTIVE`. Athlete and coach signups start `ACTIVE` and sign in at once (decided 2026-12-20). Judges and admins exist only when an admin creates them (`ACTIVE`); `PENDING` is kept for a future judge-request flow and nothing produces it today. An admin deactivates an account to revoke access; there is no `APPROVED` or `REJECTED` account status.
 - `EventRegistration.status` (not built) will be `PENDING | APPROVED | REJECTED`. A judge approves a registration so an athlete can compete.
 
 ## How to work

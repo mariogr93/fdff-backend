@@ -28,14 +28,14 @@ const setup = (seed = new FakeAccountRepository()) => {
 };
 
 describe('RegisterCoachUseCase (public coach signup)', () => {
-  it('creates a PENDING COACH with its profile', async () => {
+  it('creates an ACTIVE COACH with its profile', async () => {
     const { useCase, coaches } = setup();
 
     const { account, profile } = await useCase.execute(signup);
 
     expect(account.role).toBe(UserRoles.COACH);
-    expect(account.status).toBe(AccountStatus.PENDING);
-    expect(account.isActive()).toBe(false);
+    expect(account.status).toBe(AccountStatus.ACTIVE);
+    expect(account.isActive()).toBe(true);
     expect(profile.accountId).toBe(account.id);
     expect(profile.displayName).toBe('Iron Gym');
     expect(coaches.profiles.get(account.id)).toBe(profile);

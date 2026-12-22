@@ -97,12 +97,12 @@ export class AuthController {
   ) {}
 
   // Public and unauthenticated. It needs no role guard because the use case
-  // cannot create anything but a PENDING ATHLETE.
+  // cannot create anything but an ACTIVE ATHLETE.
   @Post('register')
   @Throttle({ default: { limit: 10, ttl: 3600000 } })
   @ApiOperation({
     summary:
-      'Self-signup. Always creates a PENDING athlete an admin must activate.',
+      'Self-signup. Always creates an ACTIVE athlete who can sign in at once.',
   })
   @ApiBadRequestResponse({
     description: 'Invalid input, or the email is already registered.',
@@ -122,12 +122,12 @@ export class AuthController {
   }
 
   // Public and unauthenticated, like register: the use case cannot create
-  // anything but a PENDING COACH.
+  // anything but an ACTIVE COACH.
   @Post('register-coach')
   @Throttle({ default: { limit: 10, ttl: 3600000 } })
   @ApiOperation({
     summary:
-      'Coach self-signup. Creates a PENDING coach with its display name; an admin must activate it.',
+      'Coach self-signup. Creates an ACTIVE coach with its display name, who can sign in at once.',
   })
   @ApiBadRequestResponse({
     description:
