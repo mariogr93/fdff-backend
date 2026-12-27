@@ -447,6 +447,24 @@ describe('Account', () => {
       expect(account.hasLiveTemporaryPassword(NOW)).toBe(live);
     });
 
+    it.each([
+      ['no temporary password', null, null, null, false],
+      ['one with no expiry, unused', 'temp', null, null, true],
+      ['one with no expiry, used', 'temp', null, NOW, false],
+      ['one that expires', 'temp', future, null, false],
+    ])(
+      'is an unused provisioned password with %s -> %s',
+      (_label, hash, expiresAt, usedAt, expected) => {
+        const account = makeAccount({
+          temporaryPasswordHash: hash,
+          temporaryPasswordExpiresAt: expiresAt,
+          temporaryPasswordUsedAt: usedAt,
+        });
+
+        expect(account.hasUnusedProvisionedPassword()).toBe(expected);
+      },
+    );
+
     it('has never signed in until a temporary password or a session was used', () => {
       expect(makeAccount().hasNeverSignedIn()).toBe(true);
       expect(

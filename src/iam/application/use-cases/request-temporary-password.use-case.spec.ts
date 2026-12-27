@@ -75,6 +75,19 @@ describe('RequestTemporaryPasswordUseCase', () => {
     expect(stored?.temporaryPasswordUsedAt).toBeNull();
   });
 
+  it('leaves the unused password of an account created by an admin or a coach, but still pays the hash', async () => {
+    const account = makeAccount().withTemporaryPassword('handed-over', null);
+    const { useCase, repo, hash, sendTemporaryPassword } = build([account]);
+
+    await useCase.execute({ email: account.email });
+
+    const stored = await repo.findById(account.id);
+    expect(stored?.temporaryPasswordHash).toBe('handed-over');
+    expect(stored?.temporaryPasswordExpiresAt).toBeNull();
+    expect(sendTemporaryPassword).not.toHaveBeenCalled();
+    expect(hash).toHaveBeenCalledTimes(1);
+  });
+
   it.each([AccountStatus.PENDING, AccountStatus.INACTIVE])(
     'does nothing for a %s account, but still pays the hash',
     async (status) => {

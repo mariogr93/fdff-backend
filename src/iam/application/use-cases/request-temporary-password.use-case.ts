@@ -24,7 +24,9 @@ export interface RequestTemporaryPasswordCommand {
 /**
  * Forgot password. Emails a one-time temporary password to an ACTIVE account;
  * the real password keeps working, so a stranger asking cannot lock the owner
- * out. The caller always gets the same answer, whatever the address.
+ * out. An account created on someone's behalf has no known real password, so
+ * its first temporary password is left alone until it is used. The caller
+ * always gets the same answer, whatever the address.
  */
 @Injectable()
 export class RequestTemporaryPasswordUseCase {
@@ -52,7 +54,11 @@ export class RequestTemporaryPasswordUseCase {
     const temporaryPassword = this.generator.generate();
     const hash = await this.passwordHasher.hash(temporaryPassword);
 
-    if (!account || !account.isActive()) {
+    if (
+      !account ||
+      !account.isActive() ||
+      account.hasUnusedProvisionedPassword()
+    ) {
       return;
     }
 

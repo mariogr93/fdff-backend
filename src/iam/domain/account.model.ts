@@ -238,6 +238,20 @@ export class Account {
   }
 
   /**
+   * Created on someone's behalf and still waiting for its first sign-in. The
+   * real password is random and known to nobody, so this temporary one (the
+   * only kind with no expiry) is the only way in and must not be replaced by a
+   * request anyone can make.
+   */
+  hasUnusedProvisionedPassword(): boolean {
+    return (
+      this.temporaryPasswordHash !== null &&
+      this.temporaryPasswordExpiresAt === null &&
+      this.temporaryPasswordUsedAt === null
+    );
+  }
+
+  /**
    * No session was ever opened: no temporary password used, no refresh token
    * now or before. Only such an account may be discarded after a failed
    * provisioning.
