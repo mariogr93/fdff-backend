@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiForbiddenResponse,
@@ -29,12 +30,10 @@ import { CreateAccountUseCase } from '../application/use-cases/create-account.us
 import { DeactivateAccountUseCase } from '../application/use-cases/deactivate-account.use-case';
 import { GetAccountsUseCase } from '../application/use-cases/get-accounts.use-case';
 import { UserRoles } from '../domain/enums/user-roles.enums';
-import {
-  AccountResponseDto,
-  AccountsPageResponseDto,
-} from './dtos/account-response.dto';
+import { AccountsPageResponseDto } from './dtos/account-response.dto';
 import { AccountsListRequestDto } from './dtos/accounts-list-request.dto';
 import { CreateAccountDto } from './dtos/create-account.dto';
+import { CreatedAccountResponseDto } from './dtos/created-account-response.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { Roles, RolesGuard } from './guards/roles.guard';
 
@@ -79,29 +78,34 @@ export class AccountController {
 
   /**
    * Admin-provisioned accounts — judges above all. Public signup lives at
-   * POST /auth/register and can only ever create a PENDING ATHLETE; this is
+   * POST /auth/register and /auth/register-coach, which fix the role; this is
    * the only route that accepts an explicit role, and the class-level guards
    * restrict it to admins.
    */
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: 'Create an account with any role. It is ACTIVE immediately.',
+    summary:
+      'Create an ACTIVE account with any role except COACH. Returns a one-use temporary password, shown only here.',
+  })
+  @ApiBadRequestResponse({
+    description: 'Validation, or AccountAlreadyExists (email taken).',
   })
   async createAccount(
     @Body() dto: CreateAccountDto,
-  ): Promise<AccountResponseDto> {
-    const account = await this.createAccountUseCase.execute({
-      email: dto.email,
-      plainPassword: dto.password,
-      role: dto.role,
-    });
+  ): Promise<CreatedAccountResponseDto> {
+    const { account, temporaryPassword } =
+      await this.createAccountUseCase.execute({
+        email: dto.email,
+        role: dto.role,
+      });
 
     return {
       id: account.id,
       email: account.email,
       role: account.role,
       status: account.status,
+      temporaryPassword,
     };
   }
 

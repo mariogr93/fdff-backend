@@ -5,23 +5,28 @@ import { CoachRequiresSignupException } from '../../domain/exceptions/coach-requ
 import { makeAccount } from '../../testing/account.fixture';
 import { FakeAccountRepository } from '../../testing/fake-account.repository';
 import type { IPasswordHasherPort } from '../ports/password-hasher.port';
+import type { ITemporaryPasswordGeneratorPort } from '../ports/temporary-password-generator.port';
 import { CreateAccountUseCase } from './create-account.use-case';
 
 const hasher = (): IPasswordHasherPort => ({
-  hash: jest.fn(() => Promise.resolve('bcrypt-hash')),
+  hash: jest.fn((plain: string) => Promise.resolve(`hash(${plain})`)),
   compare: jest.fn(() => Promise.resolve(true)),
 });
 
-const signup = { email: 'athlete@fdff.test', plainPassword: 'Str0ng$pass' };
+const generator: ITemporaryPasswordGeneratorPort = {
+  generate: () => 'Fdff$Tigre4827',
+};
+
+const signup = { email: 'athlete@fdff.test' };
+
+const create = (repo = new FakeAccountRepository()) =>
+  new CreateAccountUseCase(repo, hasher(), generator);
 
 describe('CreateAccountUseCase (admin-provisioned)', () => {
   it.each([UserRoles.ADMIN, UserRoles.JUDGE, UserRoles.ATHLETE])(
     'creates an ACTIVE %s',
     async (role) => {
-      const account = await new CreateAccountUseCase(
-        new FakeAccountRepository(),
-        hasher(),
-      ).execute({ ...signup, role });
+      const { account } = await create().execute({ ...signup, role });
 
       expect(account.role).toBe(role);
       expect(account.status).toBe(AccountStatus.ACTIVE);
@@ -33,19 +38,16 @@ describe('CreateAccountUseCase (admin-provisioned)', () => {
     const repo = new FakeAccountRepository();
 
     await expect(
-      new CreateAccountUseCase(repo, hasher()).execute({
-        ...signup,
-        role: UserRoles.COACH,
-      }),
+      create(repo).execute({ ...signup, role: UserRoles.COACH }),
     ).rejects.toThrow(CoachRequiresSignupException);
     expect(await repo.findByEmail(signup.email)).toBeNull();
   });
 
   it('stores the email trimmed and lowercase', async () => {
-    const account = await new CreateAccountUseCase(
-      new FakeAccountRepository(),
-      hasher(),
-    ).execute({ ...signup, email: ' Judge@FDFF.test', role: UserRoles.JUDGE });
+    const { account } = await create().execute({
+      email: ' Judge@FDFF.test',
+      role: UserRoles.JUDGE,
+    });
 
     expect(account.email).toBe('judge@fdff.test');
   });
@@ -56,8 +58,7 @@ describe('CreateAccountUseCase (admin-provisioned)', () => {
     ]);
 
     await expect(
-      new CreateAccountUseCase(repo, hasher()).execute({
-        ...signup,
+      create(repo).execute({
         email: 'Athlete@FDFF.test',
         role: UserRoles.JUDGE,
       }),
@@ -70,29 +71,36 @@ describe('CreateAccountUseCase (admin-provisioned)', () => {
     ]);
 
     await expect(
-      new CreateAccountUseCase(repo, hasher()).execute({
-        ...signup,
-        role: UserRoles.JUDGE,
-      }),
+      create(repo).execute({ ...signup, role: UserRoles.JUDGE }),
     ).rejects.toThrow(AccountAlreadyExistsException);
   });
 
-  it('hashes the password and never stores the plaintext', async () => {
-    const hash = jest.fn(() => Promise.resolve('bcrypt-hash'));
-    const account = await new CreateAccountUseCase(
-      new FakeAccountRepository(),
-      { hash, compare: jest.fn(() => Promise.resolve(true)) },
-    ).execute({ ...signup, role: UserRoles.JUDGE });
+  it('issues a temporary password that never expires, stored only as a hash', async () => {
+    const { account, temporaryPassword } = await create().execute({
+      ...signup,
+      role: UserRoles.JUDGE,
+    });
 
-    expect(hash).toHaveBeenCalledWith('Str0ng$pass');
-    expect(account.passwordHash).toBe('bcrypt-hash');
-    expect(account.passwordHash).not.toBe('Str0ng$pass');
+    expect(temporaryPassword).toBe('Fdff$Tigre4827');
+    expect(account.temporaryPasswordHash).toBe('hash(Fdff$Tigre4827)');
+    expect(account.temporaryPasswordExpiresAt).toBeNull();
+    expect(account.hasLiveTemporaryPassword(new Date())).toBe(true);
+  });
+
+  it('gives the real password a random value nobody is told', async () => {
+    const { account } = await create().execute({
+      ...signup,
+      role: UserRoles.JUDGE,
+    });
+
+    expect(account.passwordHash).not.toBe('hash(Fdff$Tigre4827)');
+    expect(account.passwordHash).toMatch(/^hash\(.{40,}\)$/);
   });
 
   it('persists the account it returns', async () => {
     const repo = new FakeAccountRepository();
 
-    const account = await new CreateAccountUseCase(repo, hasher()).execute({
+    const { account } = await create(repo).execute({
       ...signup,
       role: UserRoles.JUDGE,
     });

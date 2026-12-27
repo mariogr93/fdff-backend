@@ -37,7 +37,7 @@ All routes are under the global `/api` prefix.
 | `POST` | `/auth/change-password` | bearer token, any role | 2 / 10 min | `204` |
 | `POST` | `/auth/forgot-password` | none (public) | 5 / hour | `202` |
 
-`forgot-password` takes `{ email }` and always answers `202` with no body. Only an `ACTIVE` account gets a temporary password (valid one hour, one sign-in) by mail; the real password keeps working. See the temporary password section.
+`forgot-password` takes `{ email }` and always answers `202` with no body. Only an `ACTIVE` account gets a temporary password (valid one hour, one sign-in) by mail; the real password keeps working. An account created by an admin or a coach whose first temporary password is still unused gets nothing. See the temporary password section.
 
 `change-password` is the only route in this controller that needs a bearer token, so its `JwtAuthGuard`, `RolesGuard` and `@Roles` sit on the method, not the class (the rest of the controller is public). Body `{ currentPassword, newPassword }`. It ends every session of the account, this one included, and clears the refresh cookie: the client signs in again with the new password. All three password flows end in `Account.changePassword()`.
 
@@ -52,7 +52,7 @@ Guards are applied **at class level** (`JwtAuthGuard`, `RolesGuard`, `@Roles(ADM
 | Method | Path | Success | Notes |
 | --- | --- | --- | --- |
 | `GET` | `/accounts` | `200` | Paginated `{ data, total, page, limit }`; filters `email` (fragment), `role`, `status`, `page`, `limit`, `sortOrder` |
-| `POST` | `/accounts` | `201` | Explicit role except `COACH`, created `ACTIVE` |
+| `POST` | `/accounts` | `201` | Explicit role except `COACH`, created `ACTIVE`. No password in the body: answers with a one-use `temporaryPassword`, shown only there |
 | `POST` | `/accounts/activate/:accountId` | `204` | `PENDING` or `INACTIVE` → `ACTIVE` |
 | `POST` | `/accounts/deactivate/:accountId` | `204` | Ends the session and revokes its access tokens at once. `409` for your own account, the last active admin, or an already inactive one |
 
@@ -67,6 +67,7 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 | Who | anyone, unauthenticated | anyone, unauthenticated | `ADMIN` only |
 | Role | **no role parameter exists** — always `ATHLETE` | **no role parameter exists** — always `COACH` | explicit; `COACH` refused (`400`) |
 | Status | `ACTIVE` immediately | `ACTIVE` immediately | `ACTIVE` immediately |
+| Password | chosen by the person | chosen by the person | generated, one use (see the temporary password section) |
 
 **Coach signup.** Body `{ email, password, displayName }`; answers the account projection plus `displayName`. `RegisterCoachUseCase` inserts the account and its `coach_profiles` row in one transaction (`ICoachRegistrationRepository`), so a coach never exists without its display name. The name is trimmed and must be 2 to 80 characters (`InvalidCoachDisplayNameException`, `400`) and unique ignoring case, enforced by the unique index on `lower(display_name)` (`CoachDisplayNameTakenException`, `400`). `CreateAccountUseCase` refuses `COACH` (`CoachRequiresSignupException`, `400`) because it collects no display name.
 
@@ -105,7 +106,7 @@ A global `ThrottlerGuard` adds an app-wide 100 req/min (`app.module.ts`).
 | `mustChangePassword` | true from the first sign-in with a temporary password until the password changes. The session is restricted to `POST /auth/change-password` meanwhile (see the temporary password section) |
 | `temporaryPasswordHash` / `temporaryPasswordExpiresAt` / `temporaryPasswordUsedAt` | a one-time credential kept beside the real password, which keeps working. A null expiry never expires. The hash stays after first use so a second use can be recognised |
 
-**Behaviour:** `isActive()`, `isLocked(now)`, `registerFailedLogin(policy, now)`, `clearLoginAttempts()`, `activate()`, `deactivate()`, `withRefreshToken(hash, expiresAt)` (new session), `rotateRefreshToken(hash, expiresAt)` (refresh), `clearRefreshToken()`, `revokeAccessTokens()`, `hasLiveRefreshToken(now)`, `changePassword(hash)`, `withTemporaryPassword(hash, expiresAt)`, `hasLiveTemporaryPassword(now)`, `hasUsedTemporaryPassword()`, `useTemporaryPassword(now)`, `clearTemporaryPassword()`. All route through one private `copyWith()`, which is the only place an `Account` is rebuilt.
+**Behaviour:** `isActive()`, `isLocked(now)`, `registerFailedLogin(policy, now)`, `clearLoginAttempts()`, `activate()`, `deactivate()`, `withRefreshToken(hash, expiresAt)` (new session), `rotateRefreshToken(hash, expiresAt)` (refresh), `clearRefreshToken()`, `revokeAccessTokens()`, `hasLiveRefreshToken(now)`, `changePassword(hash)`, `withTemporaryPassword(hash, expiresAt)`, `hasLiveTemporaryPassword(now)`, `hasUsedTemporaryPassword()`, `hasUnusedProvisionedPassword()`, `useTemporaryPassword(now)`, `clearTemporaryPassword()`. All route through one private `copyWith()`, which is the only place an `Account` is rebuilt.
 
 - `now` is always a **parameter**, never `new Date()` inside the entity, so lockout is testable without faking time.
 - Lockout thresholds arrive as a `LockoutPolicy` argument (`DEFAULT_LOCKOUT_POLICY`: 5 attempts, 15 minutes). They are an operations lever, not an invariant, and the entity must never read configuration.
@@ -148,13 +149,13 @@ Repository methods: `findById`, `findByEmail`, `findByRefreshTokenHash`, `findBy
 | --- | --- |
 | `RegisterAccountUseCase` | duplicate email → `409`-free `400`; always `ATHLETE` + `ACTIVE` |
 | `RegisterCoachUseCase` | always `COACH` + `ACTIVE`; account and `coach_profiles` row in one transaction; display name rules |
-| `CreateAccountUseCase` | admin-provisioned; explicit role, `ACTIVE`; refuses `COACH` |
+| `CreateAccountUseCase` | admin-provisioned; explicit role, `ACTIVE`; refuses `COACH`; one-use temporary password (`application/provision-account.ts`, shared with `ProvisionAthleteUseCase`), returned once |
 | `LoginAccountUseCase` | lockout, timing-safe compare, active-only, rotation |
 | `RefreshAccountUseCase` | hash lookup, active-only, server-side expiry, single-use rotation (guarded write), opaque failure |
 | `LogoutAccountUseCase` | clears the stored refresh token and raises `tokenVersion`, so the access tokens die too; tolerates a missing/unknown token |
 | `ActivateAccountUseCase` / `DeactivateAccountUseCase` | existence → `404`, then the domain transition. Deactivate first refuses `actorId === accountId` (`409`), and refuses to deactivate the last active `ADMIN` (`409`, `LastAdminException`; counted through `countByRoleAndStatus`, not atomic with the write) |
 | `ChangePasswordUseCase` | wrong current password → `400`; new equal to current → `400`. Hashes the new one and calls `Account.changePassword()` (ends all sessions, raises `tokenVersion`). Opens no session |
-| `RequestTemporaryPasswordUseCase` | forgot password: same answer for every address; generates and hashes a temporary password on every path (uniform timing); only an `ACTIVE` account stores it (`withTemporaryPassword`, 1 hour) and gets the mail, which is sent without being awaited |
+| `RequestTemporaryPasswordUseCase` | forgot password: same answer for every address; generates and hashes a temporary password on every path (uniform timing); only an `ACTIVE` account stores it (`withTemporaryPassword`, 1 hour) and gets the mail, which is sent without being awaited. Skips an unused provisioned password (`Account.hasUnusedProvisionedPassword()`) |
 | `ProvisionAthleteUseCase` | exported for the profiles slice: creates an `ACTIVE` ATHLETE with a random real password nobody sees and a temporary password with no expiry; returns the plain temporary password once |
 | `DiscardProvisionedAccountUseCase` | exported: deletes an account created by the one above, only when it never signed in (`Account.hasNeverSignedIn()`) |
 | `FindAccountsUseCase` | exported: email and status of the given ids, no credentials |
@@ -191,11 +192,11 @@ Set-Cookie: refresh_token  +  JSON { accessToken, accountId, role, mustChangePas
 
 ### Temporary password
 
-A temporary password is stored beside the real one (`withTemporaryPassword`), so the real password keeps working and a stranger cannot lock the owner out. `POST /auth/forgot-password` issues one (valid one hour); coach-created athletes get one too (no expiry; `ProvisionAthleteUseCase`). The generator (`I_TEMPORARY_PASSWORD_GENERATOR`) makes `Fdff$` + a random capitalized Spanish word (208 neutral words, no accents, in `temporary-password-words.ts`) + 4 random digits, for example `Fdff$Tigre4827`: easy to say and type, about 2 million combinations, and with the lockout (5 tries per 15 minutes) guessing takes years. It uses `crypto.randomInt` and is never derived from a name or email. It meets the signup strength rule. The mail goes through `I_MAILER`; the only adapter is `OutboxMailer`, which writes each message to `MAIL_OUTBOX_DIR` (default `.dev-outbox/`, gitignored, files mode 600) and never logs it.
+A temporary password is stored beside the real one (`withTemporaryPassword`), so the real password keeps working and a stranger cannot lock the owner out. `POST /auth/forgot-password` issues one (valid one hour); accounts created by an admin (`POST /accounts`) or by a coach get one too (no expiry; `application/provision-account.ts`). Nobody knows the real password of those accounts, so `forgot-password` leaves their temporary one alone until its first use; otherwise a stranger could cancel it. The app therefore has no way to reissue one lost before its first use: the person asks an administrator, who contacts the application administrator. The generator (`I_TEMPORARY_PASSWORD_GENERATOR`) makes `Fdff$` + a random capitalized Spanish word (208 neutral words, no accents, in `temporary-password-words.ts`) + 4 random digits, for example `Fdff$Tigre4827`: easy to say and type, about 2 million combinations, and with the lockout (5 tries per 15 minutes) guessing takes years. It uses `crypto.randomInt` and is never derived from a name or email. It meets the signup strength rule. The mail goes through `I_MAILER`; the only adapter is `OutboxMailer`, which writes each message to `MAIL_OUTBOX_DIR` (default `.dev-outbox/`, gitignored, files mode 600) and never logs it.
 
 - **First sign-in with it** opens a restricted session: `mustChangePassword` is true in the login and refresh answers, and `RolesGuard` answers `403 PasswordChangeRequiredException` on every guarded route except those marked `@AllowWhilePasswordChangePending()` (only `POST /auth/change-password`). The flag is read from the database per request, not from the token.
 - **Changing the password** accepts the temporary password as `currentPassword` (even after its expiry: the restricted session already proved it at sign-in), clears the flag and the temporary password, and ends every session: sign in again with the new password.
-- **A second sign-in with it** before the change deactivates the account (`TemporaryPasswordAlreadyUsedException`, 401); an administrator reactivates it.
+- **A second sign-in with it** before the change deactivates the account (`TemporaryPasswordAlreadyUsedException`, 401); an administrator reactivates it. For an account created by an admin or a coach that is not enough: the same temporary password would deactivate it again, so after the reactivation the person uses `forgot-password`.
 - **The real password** used at login drops a pending temporary one.
 - **Expiry** is per temporary password; a null expiry never expires.
 
@@ -298,7 +299,7 @@ Password policy: 8–20 characters, `@IsPasswordStrong` (see `shared/validators/
 ## 12. Next slices, in dependency order
 
 1. **Account profiles** (`account_profiles`, step 3): built as its own slice, `src/profiles/`. See `docs/README-PROFILES.md`.
-2. **Athletes** (`CompetitorProfile`, step 4), the athlete-coach link, then coach-created athletes (step 5) and the judges directory (step 6).
+2. **Athletes** (`CompetitorProfile`, step 4), the athlete-coach link and coach-created athletes (step 5): built, see `docs/README-PROFILES.md`. The judges directory (step 6) is next.
 3. **Categories** (`CategoryDefinition`) — eligibility rules; blocked on the age question (competition date vs. birth year).
 4. **Competitions** + `CompetitionCategory` ordering.
 5. **Registrations** (`EventRegistration`) — one row per athlete × category, with bulk approval.
@@ -376,7 +377,7 @@ Everything a browser client must do to work with this API. The machine-readable 
 | `POST /auth/logout` | `200`, empty body |
 | `GET /accounts` | `200 { data: [{ id, email, role, status }], total, page, limit }` |
 | `GET /coaches` (any signed-in role) | `200 [{ accountId, displayName }]`, ACTIVE coaches by display name; feeds the athlete's coach selector |
-| `POST /accounts` | `201 { id, email, role, status: "ACTIVE" }` |
+| `POST /accounts` (body `{ email, role }`) | `201 { id, email, role, status: "ACTIVE", temporaryPassword }`. Show the password once; it cannot be fetched again |
 | `POST /accounts/activate/:id`, `/deactivate/:id` | `204`, empty body |
 | `POST /auth/forgot-password` | `202`, empty body, for every address. Tell the person to check their email; never say whether the address exists |
 | `POST /auth/change-password` | `204`, empty body, refresh cookie cleared. Drop the in-memory access token and send the user to sign-in |
@@ -420,7 +421,7 @@ Errors are JSON with `statusCode`:
 ### Field rules (mirror them in the forms)
 
 - **email:** valid address, at most 100 characters. The server trims and lowercases it, so `Ana@X.com` and `ana@x.com` are one account.
-- **password (register, admin create):** 8 to 20 characters with an uppercase letter, a lowercase letter, a digit and a special character. Login only checks length 8 to 20.
+- **password (register):** 8 to 20 characters with an uppercase letter, a lowercase letter, a digit and a special character. Login only checks length 8 to 20.
 - **register `role`:** optional; if sent it must be `"ATHLETE"`. Any other value is `400`.
 - **`GET /accounts` query:** `email` (fragment, at most 100), `role` (`ADMIN|JUDGE|COACH|ATHLETE`), `status` (`PENDING|ACTIVE|INACTIVE`), `page` (≥ 1), `limit` (1 to 100, default 10), `sortOrder` (`ASC|DESC`). Unknown parameters are `400`.
 - **`:accountId`:** a UUID, otherwise `400`.

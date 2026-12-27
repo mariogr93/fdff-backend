@@ -9,6 +9,7 @@ import { DeactivateAccountUseCase } from '../application/use-cases/deactivate-ac
 import { GetAccountsUseCase } from '../application/use-cases/get-accounts.use-case';
 import { I_ACCOUNT_REPOSITORY } from '../application/ports/account.repository.interface';
 import { I_PASSWORD_HASHER } from '../application/ports/password-hasher.port';
+import { I_TEMPORARY_PASSWORD_GENERATOR } from '../application/ports/temporary-password-generator.port';
 import { AccountStatus } from '../domain/enums/account-status.enum';
 import { UserRoles } from '../domain/enums/user-roles.enums';
 import { makeAccount } from '../testing/account.fixture';
@@ -36,6 +37,7 @@ interface CreatedAccount {
   email: string;
   role: string;
   status: string;
+  temporaryPassword: string;
 }
 
 interface ErrorResponse {
@@ -82,6 +84,10 @@ describe('AccountController', () => {
         ActivateAccountUseCase,
         DeactivateAccountUseCase,
         { provide: I_ACCOUNT_REPOSITORY, useValue: repo },
+        {
+          provide: I_TEMPORARY_PASSWORD_GENERATOR,
+          useValue: { generate: () => 'Fdff$Tigre4827' },
+        },
         {
           provide: I_PASSWORD_HASHER,
           useValue: {
@@ -183,11 +189,10 @@ describe('AccountController', () => {
   describe('POST /api/accounts', () => {
     const judge = {
       email: 'judge@fdff.test',
-      password: 'Judge$test123',
       role: UserRoles.JUDGE,
     };
 
-    it('creates a judge that is ACTIVE immediately, so the temporary password works', async () => {
+    it('creates an ACTIVE judge and returns a one-use temporary password', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/accounts')
         .send(judge)
@@ -196,10 +201,18 @@ describe('AccountController', () => {
 
       expect(body.role).toBe(UserRoles.JUDGE);
       expect(body.status).toBe(AccountStatus.ACTIVE);
-      expect(body).not.toHaveProperty('passwordHash');
+      expect(Object.keys(body).sort()).toEqual([
+        'email',
+        'id',
+        'role',
+        'status',
+        'temporaryPassword',
+      ]);
+      expect(body.temporaryPassword).toBe('Fdff$Tigre4827');
 
       const stored = await repo.findByEmail('judge@fdff.test');
       expect(stored?.isActive()).toBe(true);
+      expect(stored?.hasLiveTemporaryPassword(new Date())).toBe(true);
     });
 
     it('creates an admin', async () => {
@@ -214,7 +227,7 @@ describe('AccountController', () => {
     it('requires a role, unlike public signup', async () => {
       await request(app.getHttpServer())
         .post('/api/accounts')
-        .send({ email: 'norole@fdff.test', password: 'Judge$test123' })
+        .send({ email: 'norole@fdff.test' })
         .expect(400);
     });
 
@@ -225,10 +238,10 @@ describe('AccountController', () => {
         .expect(400);
     });
 
-    it('rejects a weak password', async () => {
+    it('refuses a password chosen by the admin', async () => {
       await request(app.getHttpServer())
         .post('/api/accounts')
-        .send({ ...judge, password: 'weak' })
+        .send({ ...judge, password: 'Judge$test123' })
         .expect(400);
     });
 

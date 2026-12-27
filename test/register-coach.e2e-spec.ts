@@ -179,7 +179,7 @@ describe('Coach signup (e2e)', () => {
     const res = await http()
       .post('/api/accounts')
       .set('Authorization', `Bearer ${(admin.body as Session).accessToken}`)
-      .send({ email: otherEmail, password: PASSWORD, role: 'COACH' });
+      .send({ email: otherEmail, role: 'COACH' });
 
     expect(res.status).toBe(400);
   });
