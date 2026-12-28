@@ -93,6 +93,17 @@ export class FakeAccountRepository implements IAccountRepository {
     });
   }
 
+  findIdsByRoleAndStatus(
+    role: UserRoles,
+    status: AccountStatus,
+  ): Promise<string[]> {
+    return Promise.resolve(
+      this.list()
+        .filter((a) => a.role === role && a.status === status)
+        .map((a) => a.id),
+    );
+  }
+
   countByRoleAndStatus(
     role: UserRoles,
     status: AccountStatus,

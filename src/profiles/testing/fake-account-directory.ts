@@ -29,6 +29,31 @@ export class FakeAccountDirectory implements IAccountDirectory {
     );
   }
 
+  listActiveJudgeIds(): Promise<string[]> {
+    return Promise.resolve(
+      this.judges()
+        .filter((account) => account.status === AccountStatus.ACTIVE)
+        .map((account) => account.accountId),
+    );
+  }
+
+  listJudgeAccounts(
+    page: number,
+    limit: number,
+  ): Promise<{ rows: AccountInfo[]; total: number }> {
+    const judges = this.judges();
+    return Promise.resolve({
+      rows: judges.slice((page - 1) * limit, page * limit),
+      total: judges.length,
+    });
+  }
+
+  private judges(): AccountInfo[] {
+    return this.accounts.filter(
+      (account) => this.roles.get(account.accountId) === UserRoles.JUDGE,
+    );
+  }
+
   findAccounts(ids: readonly string[]): Promise<AccountInfo[]> {
     return Promise.resolve(
       this.accounts.filter((account) => ids.includes(account.accountId)),

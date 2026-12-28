@@ -2,7 +2,9 @@ import { Gender } from '../../domain/enums/gender.enum';
 import { CedulaAlreadyRegisteredException } from '../../domain/exceptions/cedula-already-registered.exception';
 import { InvalidCedulaException } from '../../domain/exceptions/invalid-cedula.exception';
 import { ProfileAccountNotFoundException } from '../../domain/exceptions/profile-account-not-found.exception';
+import { JudgeProfile } from '../../domain/judge-profile.model';
 import { Profile } from '../../domain/profile.model';
+import { FakeJudgeProfileRepository } from '../../testing/fake-judge-profile.repository';
 import { FakeProfileRepository } from '../../testing/fake-profile.repository';
 import {
   SaveProfileUseCase,
@@ -28,7 +30,8 @@ const command = (
 
 const setup = (seed: Profile[] = []) => {
   const repo = new FakeProfileRepository(seed, new Set([OWNER, ADMIN, OTHER]));
-  return { repo, useCase: new SaveProfileUseCase(repo) };
+  const judges = new FakeJudgeProfileRepository(repo);
+  return { repo, judges, useCase: new SaveProfileUseCase(repo, judges) };
 };
 
 describe('SaveProfileUseCase', () => {
@@ -106,6 +109,25 @@ describe('SaveProfileUseCase', () => {
     await expect(
       useCase.execute(command({ actorAccountId: ADMIN, accountId: 'nobody' })),
     ).rejects.toBeInstanceOf(ProfileAccountNotFoundException);
+  });
+
+  it('moves a judge’s public address with the name, and only a judge’s', async () => {
+    const { repo, judges, useCase } = setup();
+    await useCase.execute(command());
+    expect(repo.slugUpdates).toEqual([]);
+    await judges.save(
+      JudgeProfile.restore({
+        accountId: OWNER,
+        showInPublicDirectory: false,
+      }),
+      'ana-perez',
+    );
+
+    await useCase.execute(command({ lastName: 'Pérez Gómez' }));
+
+    expect(repo.slugUpdates).toEqual([
+      { accountId: OWNER, slug: 'ana-perez-gomez' },
+    ]);
   });
 
   it('validates before reading or writing anything', async () => {

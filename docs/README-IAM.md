@@ -159,6 +159,8 @@ Repository methods: `findById`, `findByEmail`, `findByRefreshTokenHash`, `findBy
 | `ProvisionAthleteUseCase` | exported for the profiles slice: creates an `ACTIVE` ATHLETE with a random real password nobody sees and a temporary password with no expiry; returns the plain temporary password once |
 | `DiscardProvisionedAccountUseCase` | exported: deletes an account created by the one above, only when it never signed in (`Account.hasNeverSignedIn()`) |
 | `FindAccountsUseCase` | exported: email and status of the given ids, no credentials |
+| `ListAccountsByRoleUseCase` | exported: one page of a role's accounts (id, email, status), for the admin judge table |
+| `ListActiveAccountIdsUseCase` | exported: ids of a role's ACTIVE accounts, for the public judges directory |
 | `GetAccountsUseCase` | always paginated |
 
 ### Login flow, and why its order matters
@@ -299,7 +301,7 @@ Password policy: 8–20 characters, `@IsPasswordStrong` (see `shared/validators/
 ## 12. Next slices, in dependency order
 
 1. **Account profiles** (`account_profiles`, step 3): built as its own slice, `src/profiles/`. See `docs/README-PROFILES.md`.
-2. **Athletes** (`CompetitorProfile`, step 4), the athlete-coach link and coach-created athletes (step 5): built, see `docs/README-PROFILES.md`. The judges directory (step 6) is next.
+2. **Athletes** (`CompetitorProfile`, step 4), the athlete-coach link and coach-created athletes (step 5): built, see `docs/README-PROFILES.md`. The judges directory (step 6): built, see the same guide.
 3. **Categories** (`CategoryDefinition`) — eligibility rules; blocked on the age question (competition date vs. birth year).
 4. **Competitions** + `CompetitionCategory` ordering.
 5. **Registrations** (`EventRegistration`) — one row per athlete × category, with bulk approval.

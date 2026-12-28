@@ -1,12 +1,17 @@
 import type { DataSource } from 'typeorm';
 import { Gender } from '../../domain/enums/gender.enum';
 import { CedulaAlreadyRegisteredException } from '../../domain/exceptions/cedula-already-registered.exception';
+import { JudgeNameTakenException } from '../../domain/exceptions/judge-name-taken.exception';
 import { ProfileAccountNotFoundException } from '../../domain/exceptions/profile-account-not-found.exception';
 import { Profile } from '../../domain/profile.model';
 import {
   AccountProfileOrmEntity,
   CEDULA_UNIQUE_CONSTRAINT,
 } from './account-profile.orm-entity';
+import {
+  JUDGE_SLUG_CONSTRAINT,
+  JudgeProfileOrmEntity,
+} from './judge-profile.orm-entity';
 import { ProfileAuditOrmEntity } from './profile-audit.orm-entity';
 import { TypeOrmProfileRepository } from './typeorm-profile.repository';
 
@@ -43,6 +48,7 @@ const setup = (saveError?: Error) => {
       saveError ? Promise.reject(saveError) : Promise.resolve({}),
     ),
     insert: jest.fn(() => Promise.resolve({})),
+    update: jest.fn(() => Promise.resolve({})),
   };
   const findOneBy = jest.fn<Promise<typeof row | null>, []>(() =>
     Promise.resolve(null),
@@ -117,6 +123,28 @@ describe('TypeOrmProfileRepository', () => {
 
       await expect(repo.save(profile, audit)).rejects.toBeInstanceOf(
         ProfileAccountNotFoundException,
+      );
+    });
+
+    it('moves the judge address only when one is given', async () => {
+      const { repo, manager } = setup();
+
+      await repo.save(profile, null);
+      expect(manager.update).not.toHaveBeenCalled();
+
+      await repo.save(profile, null, 'ana-perez');
+      expect(manager.update).toHaveBeenCalledWith(
+        JudgeProfileOrmEntity,
+        { accountId: 'owner-id' },
+        { slug: 'ana-perez' },
+      );
+    });
+
+    it('maps the judge slug unique violation to JudgeNameTaken', async () => {
+      const { repo } = setup(dbError('23505', JUDGE_SLUG_CONSTRAINT));
+
+      await expect(repo.save(profile, null)).rejects.toBeInstanceOf(
+        JudgeNameTakenException,
       );
     });
 

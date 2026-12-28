@@ -4,6 +4,8 @@ import { FindAccountsUseCase } from '../../iam/application/use-cases/find-accoun
 import { ProvisionAthleteUseCase } from '../../iam/application/use-cases/provision-athlete.use-case';
 import { FindAccountRoleUseCase } from '../../iam/application/use-cases/find-account-role.use-case';
 import { FindCoachUseCase } from '../../iam/application/use-cases/find-coach.use-case';
+import { ListAccountsByRoleUseCase } from '../../iam/application/use-cases/list-accounts-by-role.use-case';
+import { ListActiveAccountIdsUseCase } from '../../iam/application/use-cases/list-active-account-ids.use-case';
 import { UserRoles } from '../../iam/domain/enums/user-roles.enums';
 import {
   AccountInfo,
@@ -21,7 +23,20 @@ export class IamAccountDirectory implements IAccountDirectory {
     private readonly findAccountsUseCase: FindAccountsUseCase,
     private readonly provisionAthleteUseCase: ProvisionAthleteUseCase,
     private readonly discardUseCase: DiscardProvisionedAccountUseCase,
+    private readonly activeIdsUseCase: ListActiveAccountIdsUseCase,
+    private readonly byRoleUseCase: ListAccountsByRoleUseCase,
   ) {}
+
+  listActiveJudgeIds(): Promise<string[]> {
+    return this.activeIdsUseCase.execute(UserRoles.JUDGE);
+  }
+
+  listJudgeAccounts(
+    page: number,
+    limit: number,
+  ): Promise<{ rows: AccountInfo[]; total: number }> {
+    return this.byRoleUseCase.execute(UserRoles.JUDGE, page, limit);
+  }
 
   findRole(accountId: string): Promise<UserRoles | null> {
     return this.findAccountRole.execute(accountId);

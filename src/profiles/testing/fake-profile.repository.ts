@@ -14,6 +14,8 @@ import { Profile } from '../domain/profile.model';
 export class FakeProfileRepository implements IProfileRepository {
   readonly profiles = new Map<string, Profile>();
   readonly audits: ProfileAuditEntry[] = [];
+  /** Judge addresses a save asked to move. */
+  readonly slugUpdates: { accountId: string; slug: string }[] = [];
 
   constructor(
     seed: Profile[] = [],
@@ -34,7 +36,11 @@ export class FakeProfileRepository implements IProfileRepository {
     );
   }
 
-  save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void> {
+  save(
+    profile: Profile,
+    audit: ProfileAuditEntry | null,
+    judgeSlug?: string,
+  ): Promise<void> {
     if (this.accountIds && !this.accountIds.has(profile.accountId)) {
       return Promise.reject(new ProfileAccountNotFoundException());
     }
@@ -48,6 +54,12 @@ export class FakeProfileRepository implements IProfileRepository {
     }
     this.profiles.set(profile.accountId, profile);
     if (audit) this.audits.push(audit);
+    if (judgeSlug) {
+      this.slugUpdates.push({
+        accountId: profile.accountId,
+        slug: judgeSlug,
+      });
+    }
     return Promise.resolve();
   }
 }

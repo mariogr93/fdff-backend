@@ -21,6 +21,17 @@ import { AccountProfileOrmEntity } from './infrastructure/persistence/account-pr
 import { ProfileAuditOrmEntity } from './infrastructure/persistence/profile-audit.orm-entity';
 import { TypeOrmProfileRepository } from './infrastructure/persistence/typeorm-profile.repository';
 import { ProfilesController } from './presentation/profiles.controller';
+import { I_JUDGE_PROFILE_REPOSITORY } from './application/ports/judge-profile.repository';
+import { GetJudgeProfileUseCase } from './application/use-cases/get-judge-profile.use-case';
+import { GetPublicJudgeUseCase } from './application/use-cases/get-public-judge.use-case';
+import { ListJudgeAccountsUseCase } from './application/use-cases/list-judge-accounts.use-case';
+import { ListPublicJudgesUseCase } from './application/use-cases/list-public-judges.use-case';
+import { SaveJudgeProfileUseCase } from './application/use-cases/save-judge-profile.use-case';
+import { SetJudgeVisibilityUseCase } from './application/use-cases/set-judge-visibility.use-case';
+import { JudgeProfileOrmEntity } from './infrastructure/persistence/judge-profile.orm-entity';
+import { TypeOrmJudgeProfileRepository } from './infrastructure/persistence/typeorm-judge-profile.repository';
+import { JudgeProfilesController } from './presentation/judge-profiles.controller';
+import { JudgesController } from './presentation/judges.controller';
 
 /**
  * Personal data of every account, kept out of the auth code. IamModule is
@@ -33,9 +44,13 @@ import { ProfilesController } from './presentation/profiles.controller';
       AccountProfileOrmEntity,
       CompetitorProfileOrmEntity,
       ProfileAuditOrmEntity,
+      JudgeProfileOrmEntity,
     ]),
   ],
   controllers: [
+    // First, so `GET profiles/judges` is not matched as `profiles/:accountId`.
+    JudgeProfilesController,
+    JudgesController,
     ProfilesController,
     CompetitorProfilesController,
     CoachedAthletesController,
@@ -47,6 +62,16 @@ import { ProfilesController } from './presentation/profiles.controller';
     SaveCompetitorProfileUseCase,
     CreateCoachedAthleteUseCase,
     ListCoachedAthletesUseCase,
+    GetJudgeProfileUseCase,
+    SaveJudgeProfileUseCase,
+    SetJudgeVisibilityUseCase,
+    ListPublicJudgesUseCase,
+    GetPublicJudgeUseCase,
+    ListJudgeAccountsUseCase,
+    {
+      provide: I_JUDGE_PROFILE_REPOSITORY,
+      useClass: TypeOrmJudgeProfileRepository,
+    },
     { provide: I_PROFILE_REPOSITORY, useClass: TypeOrmProfileRepository },
     {
       provide: I_COMPETITOR_PROFILE_REPOSITORY,

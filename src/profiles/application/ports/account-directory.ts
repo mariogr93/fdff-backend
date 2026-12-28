@@ -33,6 +33,15 @@ export interface IAccountDirectory {
   /** Email and status of the accounts that exist among `ids`. */
   findAccounts(ids: readonly string[]): Promise<AccountInfo[]>;
 
+  /** Ids of the ACTIVE judge accounts. */
+  listActiveJudgeIds(): Promise<string[]>;
+
+  /** One page of the judge accounts in any status, newest first. */
+  listJudgeAccounts(
+    page: number,
+    limit: number,
+  ): Promise<{ rows: AccountInfo[]; total: number }>;
+
   /**
    * Creates an ACTIVE athlete with a one-time temporary password. Throws
    * AccountAlreadyExistsException when the email is taken.

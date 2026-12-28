@@ -7,6 +7,7 @@ import {
   ProfileAuditEntry,
 } from '../../application/ports/profile.repository';
 import { Cedula } from '../../domain/cedula';
+import { JudgeNameTakenException } from '../../domain/exceptions/judge-name-taken.exception';
 import { CedulaAlreadyRegisteredException } from '../../domain/exceptions/cedula-already-registered.exception';
 import { ProfileAccountNotFoundException } from '../../domain/exceptions/profile-account-not-found.exception';
 import { Profile } from '../../domain/profile.model';
@@ -14,6 +15,10 @@ import {
   AccountProfileOrmEntity,
   CEDULA_UNIQUE_CONSTRAINT,
 } from './account-profile.orm-entity';
+import {
+  JUDGE_SLUG_CONSTRAINT,
+  JudgeProfileOrmEntity,
+} from './judge-profile.orm-entity';
 import { ProfileAuditOrmEntity } from './profile-audit.orm-entity';
 
 @Injectable()
@@ -43,7 +48,11 @@ export class TypeOrmProfileRepository implements IProfileRepository {
       .existsBy({ cedula: cedula.value });
   }
 
-  async save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void> {
+  async save(
+    profile: Profile,
+    audit: ProfileAuditEntry | null,
+    judgeSlug?: string,
+  ): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
         // save() inserts or updates by primary key and keeps the timestamps.
@@ -56,6 +65,13 @@ export class TypeOrmProfileRepository implements IProfileRepository {
           birthdate: profile.birthdate,
           phone: profile.phone,
         });
+        if (judgeSlug) {
+          await manager.update(
+            JudgeProfileOrmEntity,
+            { accountId: profile.accountId },
+            { slug: judgeSlug },
+          );
+        }
         if (audit) {
           await manager.insert(ProfileAuditOrmEntity, {
             id: randomUUID(),
@@ -74,6 +90,12 @@ export class TypeOrmProfileRepository implements IProfileRepository {
         driverError.constraint === CEDULA_UNIQUE_CONSTRAINT
       ) {
         throw new CedulaAlreadyRegisteredException();
+      }
+      if (
+        driverError?.code === '23505' &&
+        driverError.constraint === JUDGE_SLUG_CONSTRAINT
+      ) {
+        throw new JudgeNameTakenException();
       }
       if (driverError?.code === '23503') {
         throw new ProfileAccountNotFoundException();

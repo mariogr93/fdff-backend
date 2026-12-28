@@ -112,6 +112,17 @@ export class TypeOrmAccountRepository implements IAccountRepository {
     return { rows: rows.map((row) => toAccountDomain(row)), total };
   }
 
+  async findIdsByRoleAndStatus(
+    role: UserRoles,
+    status: AccountStatus,
+  ): Promise<string[]> {
+    const rows = await this.repository.find({
+      select: { id: true },
+      where: { role, status },
+    });
+    return rows.map((row) => row.id);
+  }
+
   countByRoleAndStatus(
     role: UserRoles,
     status: AccountStatus,

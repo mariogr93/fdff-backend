@@ -46,6 +46,8 @@ import { AuthController } from './presentation/auth.controller';
 import { AccountController } from './presentation/account.controller';
 import { ActivateAccountUseCase } from './application/use-cases/activate-account.use-case';
 import { CreateAccountUseCase } from './application/use-cases/create-account.use-case';
+import { ListAccountsByRoleUseCase } from './application/use-cases/list-accounts-by-role.use-case';
+import { ListActiveAccountIdsUseCase } from './application/use-cases/list-active-account-ids.use-case';
 import { DeactivateAccountUseCase } from './application/use-cases/deactivate-account.use-case';
 import { RolesGuard } from './presentation/guards/roles.guard';
 import { JwtAuthGuard } from './presentation/guards/jwt-auth.guard';
@@ -100,6 +102,8 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     FindCoachUseCase,
     FindAccountRoleUseCase,
     FindAccountsUseCase,
+    ListAccountsByRoleUseCase,
+    ListActiveAccountIdsUseCase,
     ProvisionAthleteUseCase,
     DiscardProvisionedAccountUseCase,
     LoginAccountUseCase,
@@ -164,6 +168,8 @@ import { LogoutAccountUseCase } from './application/use-cases/logout-account.use
     FindAccountsUseCase,
     ProvisionAthleteUseCase,
     DiscardProvisionedAccountUseCase,
+    ListAccountsByRoleUseCase,
+    ListActiveAccountIdsUseCase,
     JwtAuthGuard,
     RolesGuard,
   ],

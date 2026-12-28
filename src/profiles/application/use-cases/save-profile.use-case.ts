@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Gender } from '../../domain/enums/gender.enum';
+import { judgeSlug } from '../../domain/judge-slug';
 import { Profile } from '../../domain/profile.model';
+import {
+  I_JUDGE_PROFILE_REPOSITORY,
+  type IJudgeProfileRepository,
+} from '../ports/judge-profile.repository';
 import {
   I_PROFILE_REPOSITORY,
   type IProfileRepository,
@@ -24,13 +29,16 @@ export interface SaveProfileCommand {
  * Creates or replaces a complete profile. Who may save whose profile is
  * decided by the controller's @Roles; this use case only decides what is
  * audited: a change made by someone other than the owner, naming the fields
- * that changed (backend-implications item 13).
+ * that changed (backend-implications item 13). A judge's public address follows
+ * the name, so a name another judge has is refused.
  */
 @Injectable()
 export class SaveProfileUseCase {
   constructor(
     @Inject(I_PROFILE_REPOSITORY)
     private readonly profiles: IProfileRepository,
+    @Inject(I_JUDGE_PROFILE_REPOSITORY)
+    private readonly judges: IJudgeProfileRepository,
   ) {}
 
   async execute(command: SaveProfileCommand): Promise<Profile> {
@@ -51,7 +59,12 @@ export class SaveProfileUseCase {
       }
     }
 
-    await this.profiles.save(profile, audit);
+    const isJudge = await this.judges.findByAccountId(command.accountId);
+    const slug = isJudge
+      ? judgeSlug(profile.firstName, profile.lastName)
+      : undefined;
+
+    await this.profiles.save(profile, audit, slug);
     return profile;
   }
 }

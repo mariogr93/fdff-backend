@@ -1,7 +1,7 @@
 # Profiles module
 
-> **Bounded context:** personal data of every account (`Profile`) and what an athlete adds (`CompetitorProfile`), kept apart from authentication.
-> **Last verified against the code:** 2026-12-19. Decisions: `architecture/backend-implications.md` item 13.
+> **Bounded context:** personal data of every account (`Profile`), what an athlete adds (`CompetitorProfile`) and what a judge adds (`JudgeProfile`), kept apart from authentication.
+> **Last verified against the code:** 2026-12-27. Decisions: `architecture/backend-implications.md` item 13.
 
 ## 1. Rules
 
@@ -77,9 +77,27 @@ Body: `email` plus the personal data of `PUT /profiles/me` (cédula, names, gend
 
 The temporary password (`Fdff$` + a word + 4 digits, for example `Fdff$Tigre4827`) is in the response once, stored only as a hash and never logged. The athlete signs in with it once, gets the restricted session, and must set a password; the profile gate is skipped because the profiles already exist. A coach reads only the list for now; reading and editing an athlete's full profile waits (`NEXT-FEATURES.md`).
 
+### Judge data and the public directory (step 6)
+
+A judge adds an optional year (1950 to now), an optional bio (1000 characters) and their consent to be listed. Stored in `judge_profiles` (PK and FK `account_id` → `account_profiles`, `ON DELETE CASCADE`). Decisions: `architecture/backend-implications.md` item 13.
+
+| Method | Path | Access | Success | Errors |
+| --- | --- | --- | --- | --- |
+| `GET` | `/judges?page&limit` | public | `200 { data, total, page, limit }` (20 per page, at most 100), by last name, then first name | `400` |
+| `GET` | `/judges/:slug` | public | `200 { slug, firstName, lastName, judgeSinceYear, bio }` | `404 JudgeNotFoundException` |
+| `GET` | `/profiles/me/judge` | JUDGE | `200 { slug, judgeSinceYear, bio, showInPublicDirectory, hiddenByAdmin }` | `404 JudgeProfileNotFoundException` |
+| `PUT` | `/profiles/me/judge` | JUDGE | `200`; body `{ judgeSinceYear?, bio?, showInPublicDirectory }` | `400`, `409 ProfileRequiredException`, `409 JudgeNameTakenException` |
+| `GET` | `/profiles/judges?page&limit` | ADMIN | every judge account with email, status, name and directory state, newest first | `403` |
+| `PUT` | `/profiles/:accountId/judge/visibility` | ADMIN | `204`; body `{ hidden }`; audited as `hiddenByAdmin` | `404 JudgeProfileNotFoundException` |
+
+- A judge is public when the account is ACTIVE, they opted in and no admin hid them. Unknown, not opted in, hidden and deactivated all answer the same `404`.
+- Only the judge writes their data. An admin can only block or unblock; saving judge data never lifts the block, and unblocking never publishes a judge who did not opt in.
+- The public answer never holds email, phone, cédula, birthdate or account id.
+- **Address and names.** The `slug` comes from the name (`ana-perez`) and is unique between judges, so names differing only in case, accents or spacing (`ñ` counts as `n`) are the same name: the judge saved second adds a second name or second last name (`409 JudgeNameTakenException`). Renaming a judge (`PUT /profiles/me` or `/profiles/:accountId`) moves the address in the same transaction, or fails with that `409`; the old address answers `404`.
+
 ## 3. Audit
 
-`profile_audit` (`id`, `actor_account_id`, `target_account_id`, `changed_fields text[]`, `created_at`) records an edit made by someone other than the owner: field names only, never values. Written in the same transaction as the profile. No row when nothing changed or when the owner edits. No foreign keys, so the history outlives the accounts. Reads are not audited.
+`profile_audit` (`id`, `actor_account_id`, `target_account_id`, `changed_fields text[]`, `created_at`) records an edit made by someone other than the owner: field names only, never values. Written in the same transaction as the profile. No row when nothing changed or when the owner edits. Hiding or unhiding a judge writes one row (`hiddenByAdmin`). No foreign keys, so the history outlives the accounts. Reads are not audited.
 
 ## 4. Privacy
 
@@ -101,13 +119,13 @@ Never log cédula, birthdate or phone. The repository reads only the code and co
 
 ```
 src/profiles/
-├── domain/{profile.model,cedula,competitor-profile.model}.ts, enums/gender.enum.ts, exceptions/ (17)
-├── application/ports/{profile.repository,competitor-profile.repository,coached-athlete.repository,account-directory}.ts
-├── application/use-cases/{get-profile,save-profile,get-competitor-profile,save-competitor-profile,create-coached-athlete,list-coached-athletes}.use-case.ts, competitor-profile.view.ts
+├── domain/{profile.model,cedula,competitor-profile.model,judge-profile.model,judge-slug}.ts, enums/gender.enum.ts, exceptions/ (20)
+├── application/ports/{profile.repository,competitor-profile.repository,coached-athlete.repository,judge-profile.repository,account-directory}.ts
+├── application/use-cases/{get-profile,save-profile,get-competitor-profile,save-competitor-profile,create-coached-athlete,list-coached-athletes,get-judge-profile,save-judge-profile,set-judge-visibility,list-judge-accounts,list-public-judges,get-public-judge}.use-case.ts, competitor-profile.view.ts
 ├── infrastructure/iam-account-directory.adapter.ts
-├── infrastructure/persistence/{account-profile,profile-audit,competitor-profile}.orm-entity.ts, typeorm-{profile,competitor-profile,coached-athlete}.repository.ts
-├── presentation/{profiles,competitor-profiles,coached-athletes}.controller.ts, dtos/{save-profile,profile-response,profile-summary-response,save-competitor-profile,competitor-profile-response,create-coached-athlete,created-athlete-response,coached-athlete-response}.dto.ts
-├── testing/{fake-profile,fake-competitor-profile,fake-coached-athlete}.repository.ts, fake-account-directory.ts
+├── infrastructure/persistence/{account-profile,profile-audit,competitor-profile,judge-profile}.orm-entity.ts, typeorm-{profile,competitor-profile,coached-athlete,judge-profile}.repository.ts
+├── presentation/{profiles,competitor-profiles,coached-athletes,judge-profiles,judges}.controller.ts, dtos/{save-profile,profile-response,profile-summary-response,save-competitor-profile,competitor-profile-response,create-coached-athlete,created-athlete-response,coached-athlete-response,save-judge-profile,set-judge-visibility,judges-list-request,judge-profile-response,public-judge-response,judge-account-response}.dto.ts
+├── testing/{fake-profile,fake-competitor-profile,fake-coached-athlete,fake-judge-profile}.repository.ts, fake-account-directory.ts
 └── profiles.module.ts
-test/{profiles,competitor-profiles,coached-athletes}.e2e-spec.ts
+test/{profiles,competitor-profiles,coached-athletes,judges-directory}.e2e-spec.ts
 ```

@@ -7,9 +7,11 @@ import type { AuthenticatedUser } from '../../iam/application/ports/authenticate
 import { UserRoles } from '../../iam/domain/enums/user-roles.enums';
 import { JwtAuthGuard } from '../../iam/presentation/guards/jwt-auth.guard';
 import { RolesGuard } from '../../iam/presentation/guards/roles.guard';
+import { I_JUDGE_PROFILE_REPOSITORY } from '../application/ports/judge-profile.repository';
 import { I_PROFILE_REPOSITORY } from '../application/ports/profile.repository';
 import { GetProfileUseCase } from '../application/use-cases/get-profile.use-case';
 import { SaveProfileUseCase } from '../application/use-cases/save-profile.use-case';
+import { FakeJudgeProfileRepository } from '../testing/fake-judge-profile.repository';
 import { FakeProfileRepository } from '../testing/fake-profile.repository';
 import { ProfilesController } from './profiles.controller';
 
@@ -53,6 +55,10 @@ describe('ProfilesController', () => {
         SaveProfileUseCase,
         RolesGuard,
         { provide: I_PROFILE_REPOSITORY, useValue: repo },
+        {
+          provide: I_JUDGE_PROFILE_REPOSITORY,
+          useValue: new FakeJudgeProfileRepository(repo),
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)

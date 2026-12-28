@@ -37,6 +37,11 @@ export interface IAccountRepository {
     expectedHash: string,
   ): Promise<boolean>;
   findMany(query: AccountsQuery): Promise<AccountsPage>;
+  /** Every id with this role and status, unpaginated. */
+  findIdsByRoleAndStatus(
+    role: UserRoles,
+    status: AccountStatus,
+  ): Promise<string[]>;
   /** How many accounts have this role and status. Used by rules that must not leave a role empty. */
   countByRoleAndStatus(role: UserRoles, status: AccountStatus): Promise<number>;
 }

@@ -15,6 +15,14 @@ import { SaveProfileUseCase } from '../application/use-cases/save-profile.use-ca
 import { CoachedAthletesController } from './coached-athletes.controller';
 import { CompetitorProfilesController } from './competitor-profiles.controller';
 import { ProfilesController } from './profiles.controller';
+import { GetJudgeProfileUseCase } from '../application/use-cases/get-judge-profile.use-case';
+import { GetPublicJudgeUseCase } from '../application/use-cases/get-public-judge.use-case';
+import { ListJudgeAccountsUseCase } from '../application/use-cases/list-judge-accounts.use-case';
+import { ListPublicJudgesUseCase } from '../application/use-cases/list-public-judges.use-case';
+import { SaveJudgeProfileUseCase } from '../application/use-cases/save-judge-profile.use-case';
+import { SetJudgeVisibilityUseCase } from '../application/use-cases/set-judge-visibility.use-case';
+import { JudgeProfilesController } from './judge-profiles.controller';
+import { JudgesController } from './judges.controller';
 
 /** The frontend generates its types from the spec, so it must list these routes. */
 describe('OpenAPI document (profiles)', () => {
@@ -28,6 +36,8 @@ describe('OpenAPI document (profiles)', () => {
         ProfilesController,
         CompetitorProfilesController,
         CoachedAthletesController,
+        JudgeProfilesController,
+        JudgesController,
       ],
       providers: [
         { provide: GetProfileUseCase, useValue: stub },
@@ -36,6 +46,14 @@ describe('OpenAPI document (profiles)', () => {
         { provide: SaveCompetitorProfileUseCase, useValue: stub },
         { provide: CreateCoachedAthleteUseCase, useValue: stub },
         { provide: ListCoachedAthletesUseCase, useValue: stub },
+        ...[
+          GetJudgeProfileUseCase,
+          SaveJudgeProfileUseCase,
+          SetJudgeVisibilityUseCase,
+          ListJudgeAccountsUseCase,
+          ListPublicJudgesUseCase,
+          GetPublicJudgeUseCase,
+        ].map((useCase) => ({ provide: useCase, useValue: stub })),
       ],
     }).compile();
 
@@ -58,6 +76,10 @@ describe('OpenAPI document (profiles)', () => {
     ['put', '/api/profiles/{accountId}/competitor'],
     ['post', '/api/coaches/me/athletes'],
     ['get', '/api/coaches/me/athletes'],
+    ['get', '/api/profiles/me/judge'],
+    ['put', '/api/profiles/me/judge'],
+    ['get', '/api/profiles/judges'],
+    ['put', '/api/profiles/{accountId}/judge/visibility'],
   ] as const;
 
   it.each(ROUTES)('documents %s %s with the bearer token', (method, path) => {
@@ -67,4 +89,16 @@ describe('OpenAPI document (profiles)', () => {
 
     expect(operation?.security).toEqual([{ [BEARER_AUTH]: [] }]);
   });
+
+  it.each(['/api/judges', '/api/judges/{slug}'])(
+    'documents %s as public',
+    (path) => {
+      const operation = (
+        doc.paths[path] as { get?: { security?: object[] } } | undefined
+      )?.get;
+
+      expect(operation).toBeDefined();
+      expect(operation?.security).toBeUndefined();
+    },
+  );
 });

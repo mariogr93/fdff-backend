@@ -17,10 +17,16 @@ export interface IProfileRepository {
   isCedulaTaken(cedula: Cedula): Promise<boolean>;
 
   /**
-   * Inserts or replaces the profile and, when given, writes the audit entry,
-   * in one transaction: both are stored or neither is. Throws
-   * CedulaAlreadyRegisteredException when another account has the cédula and
-   * ProfileAccountNotFoundException when no account has `profile.accountId`.
+   * Inserts or replaces the profile and, when given, writes the audit entry
+   * and moves the judge's public address to `judgeSlug`, in one transaction:
+   * all are stored or none is. Throws CedulaAlreadyRegisteredException when
+   * another account has the cédula, JudgeNameTakenException when another judge
+   * has the slug and ProfileAccountNotFoundException when no account has
+   * `profile.accountId`.
    */
-  save(profile: Profile, audit: ProfileAuditEntry | null): Promise<void>;
+  save(
+    profile: Profile,
+    audit: ProfileAuditEntry | null,
+    judgeSlug?: string,
+  ): Promise<void>;
 }
